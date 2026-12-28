@@ -1,0 +1,2654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AETHERFALL — Living Realms</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#17221e;color:#eee;font-family:Georgia,serif}
+canvas{display:block;position:fixed;inset:0;z-index:0}
+#hud{z-index:2}
+#hud{position:fixed;inset:0;pointer-events:none}
+.panel{position:absolute;background:linear-gradient(145deg,#192a27ed,#101b1bed);border:1px solid #b69b68;border-radius:9px;padding:11px;box-shadow:0 5px 25px #0009;pointer-events:auto}
+#brand{top:10px;left:50%;transform:translateX(-50%);color:#ead194;letter-spacing:3px;font-size:17px;white-space:nowrap}
+#stats{top:10px;left:10px;width:210px}
+#quests{top:205px;left:10px;width:210px}
+#journey{left:10px;bottom:100px;width:210px;min-height:82px}
+#journeyTitle{color:#ead194;font-size:13px;margin-bottom:4px}
+#journeyText{font-size:11px;color:#c5cdbf;line-height:1.45}
+#journeyBar{height:5px;background:#0b1210;border-radius:5px;margin-top:7px;overflow:hidden}
+#journeyFill{height:100%;width:0;background:linear-gradient(90deg,#6eaa83,#e4c77c)}
+#right{top:10px;right:10px;width:205px}
+#bottom{bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:4px;white-space:nowrap}
+h2{font-size:16px;color:#e8ce8d;margin:0 0 8px}
+.small{font-size:12px;color:#c5cdbf;line-height:1.6}
+.bar{height:9px;background:#101416;border-radius:8px;margin:5px 0 9px;overflow:hidden}
+.fill{height:100%;transition:width .2s}
+button{background:#334d42;color:#f2e8ce;border:1px solid #a68d58;border-radius:5px;padding:7px 9px;font-family:Georgia;cursor:pointer;margin:2px}
+button:hover{background:#55765b}
+button:disabled{opacity:.35;cursor:not-allowed}
+#modal{display:none;position:fixed;inset:0;background:#000b;align-items:center;justify-content:center;pointer-events:auto}
+#modalbox{width:min(620px,94vw);max-height:84vh;overflow:auto;background:#172a2b;border:1px solid #c5a96c;border-radius:12px;padding:20px;box-shadow:0 15px 60px #000}
+#modalbox h2{font-size:23px}
+#close{float:right}
+#toast{position:absolute;bottom:88px;left:50%;transform:translateX(-50%);background:#172729ed;border:1px solid #c5a96c;border-radius:8px;padding:10px 18px;opacity:0;transition:opacity .2s}
+#crosshair{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#fff9;text-shadow:0 1px 4px black}
+#mini{width:100%;height:100px;background:#233d32;border:1px solid #81916d;border-radius:5px}
+#bossUI{display:none;position:absolute;top:70px;left:50%;transform:translateX(-50%);width:min(430px,75vw);text-align:center}
+#bossUI strong{color:#f1d69c;text-shadow:0 2px 5px black}
+#bossbar{height:13px;background:#180f17;border:1px solid #c4a36d;border-radius:10px;overflow:hidden;margin-top:5px}
+#bossfill{height:100%;background:linear-gradient(90deg,#a33148,#e36b55)}
+#weather{color:#c7d9d4}
+.panel{backdrop-filter:blur(8px);background:linear-gradient(145deg,#192a27d9,#101b1bd9)}
+button{transition:background .18s,transform .18s,box-shadow .18s}
+button:hover{transform:translateY(-1px);box-shadow:0 3px 12px #0008}
+#toast{backdrop-filter:blur(8px)}
+@media(max-width:720px){#journey{display:none}#quests{display:none}#stats{width:155px}#right{width:150px}#brand{font-size:12px;top:auto;bottom:72px}#bottom{gap:0}button{font-size:10px;padding:6px}}
+</style>
+</head>
+<body>
+<div id="aetherfallFallback" aria-hidden="true" style="position:fixed;inset:0;z-index:1;pointer-events:none;background:#7d9a91">
+ <canvas id="aetherfallFallbackCanvas" style="width:100%;height:100%;display:block"></canvas>
+ <div id="aetherfallFallbackNote" style="position:absolute;left:50%;bottom:22px;transform:translateX(-50%);padding:9px 14px;border:1px solid #c5a96c;border-radius:8px;background:#14231edb;color:#f3e5c5;font:12px system-ui;white-space:nowrap;display:none">AETHERFALL · compatibility landscape</div>
+</div>
+<script>
+(function(){
+ const root=document.getElementById("aetherfallFallback"),canvas=document.getElementById("aetherfallFallbackCanvas");
+ const ctx=canvas.getContext("2d");
+ if(!ctx)return;
+ function draw(){
+  const dpr=Math.min(devicePixelRatio||1,1.5),w=innerWidth,h=innerHeight;
+  canvas.width=Math.floor(w*dpr);canvas.height=Math.floor(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
+  const sky=ctx.createLinearGradient(0,0,0,h*.72);sky.addColorStop(0,"#7899a5");sky.addColorStop(.42,"#c1c9b4");sky.addColorStop(1,"#e0cba0");
+  ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+  const sun=ctx.createRadialGradient(w*.78,h*.2,2,w*.78,h*.2,Math.max(w,h)*.3);sun.addColorStop(0,"rgba(255,239,190,.55)");sun.addColorStop(1,"rgba(255,239,190,0)");ctx.fillStyle=sun;ctx.fillRect(0,0,w,h);
+  function ridge(y,amp,color,seed){ctx.beginPath();ctx.moveTo(0,h);for(let x=0;x<=w;x+=8){const yy=y+Math.sin(x*.006+seed)*amp+Math.sin(x*.018+seed*2)*amp*.32;ctx.lineTo(x,yy)}ctx.lineTo(w,h);ctx.closePath();ctx.fillStyle=color;ctx.fill()}
+  ridge(h*.42,h*.065,"#71847a",1.4);ridge(h*.51,h*.07,"#526b56",3.1);ridge(h*.62,h*.055,"#405d43",5.2);
+  const land=ctx.createLinearGradient(0,h*.58,0,h);land.addColorStop(0,"#617d49");land.addColorStop(.45,"#344f31");land.addColorStop(1,"#172c20");ctx.fillStyle=land;ctx.fillRect(0,h*.6,w,h*.4);
+  // A winding trail and glinting river give the fallback an actual landscape rather than a blank panel.
+  ctx.beginPath();ctx.moveTo(w*.55,h);ctx.quadraticCurveTo(w*.44,h*.78,w*.53,h*.65);ctx.quadraticCurveTo(w*.62,h*.57,w*.59,h*.53);ctx.strokeStyle="#b7a47a";ctx.lineWidth=Math.max(18,w*.025);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(w*.1,h*.66);ctx.quadraticCurveTo(w*.24,h*.71,w*.32,h*.63);ctx.quadraticCurveTo(w*.42,h*.57,w*.51,h*.62);ctx.strokeStyle="#6d9b9a";ctx.lineWidth=Math.max(3,w*.004);ctx.stroke();
+  // Thousands of individually drawn grass blades, with variation in height and direction.
+  let seed=83421;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+  for(let i=0;i<Math.min(18000,Math.floor(w*h*.018));i++){
+   const x=rnd()*w,y=h*(.61+rnd()*.4),depth=(y-h*.61)/(h*.39),len=(3+rnd()*17)*(.25+depth);
+   ctx.strokeStyle=["#263f26","#3e5c31","#78934b","#a0a45c","#536f39"][Math.floor(rnd()*5)];
+   ctx.lineWidth=.5+rnd()*1.5;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+(rnd()-.5)*len,y-len*.55,x+(rnd()-.5)*len*1.4,y-len);ctx.stroke();
+  }
+  // Silhouetted trees at varied distances.
+  for(let i=0;i<70;i++){const x=rnd()*w,y=h*(.54+rnd()*.27),sc=.22+(y/h)*1.1;ctx.fillStyle="#263d2c";ctx.fillRect(x-2*sc,y-45*sc,4*sc,45*sc);for(let k=0;k<3;k++){ctx.beginPath();ctx.moveTo(x,y-(90+k*-18)*sc);ctx.lineTo(x-25*sc,y-(38+k*-12)*sc);ctx.lineTo(x+25*sc,y-(38+k*-12)*sc);ctx.closePath();ctx.fill()}}
+  // Gentle atmospheric haze.
+  const haze=ctx.createLinearGradient(0,h*.42,0,h*.72);haze.addColorStop(0,"rgba(221,222,196,0)");haze.addColorStop(1,"rgba(218,216,184,.22)");ctx.fillStyle=haze;ctx.fillRect(0,h*.4,w,h*.35);
+ }
+ draw();addEventListener("resize",draw);
+ window.__aetherfallHideFallback=()=>{root.style.display="none"};
+ window.__aetherfallShowFallback=()=>{root.style.display="block";document.getElementById("aetherfallFallbackNote").style.display="block"};
+ window.__aetherfallShowFallback();
+})();
+</script>
+<div id="startupLoading" style="position:fixed;z-index:98;inset:0;background:radial-gradient(ellipse at center,#29483d,#101916 72%);color:#f4e8cb;display:flex;align-items:center;justify-content:center;text-align:center;padding:28px;font:16px/1.6 system-ui">
+ <div><div style="font:bold 28px Georgia;color:#e9d29a;letter-spacing:4px">AETHERFALL</div><div style="margin-top:10px">Preparing the Untamed Realms…</div><div style="font-size:12px;color:#aab9a9;margin-top:8px">Loading graphics and world systems. Keep this page open; no installer is needed.</div></div>
+</div>
+<div id="startupError" style="display:none;position:fixed;z-index:99;inset:0;background:#101915;color:#f4e8cb;padding:28px;font:16px/1.5 system-ui;overflow:auto">
+ <h2 style="color:#ffd58a">AETHERFALL could not start</h2>
+ <p id="startupErrorText">An initialization error occurred.</p>
+ <p>Please check that WebGL is enabled and reload the game.</p>
+</div>
+<script>
+window.__aetherfallShowError=function(message){
+ const panel=document.getElementById("startupError"),label=document.getElementById("startupErrorText"),loading=document.getElementById("startupLoading");
+ if(loading)loading.style.display="none";
+ if(panel&&label){panel.style.display="block";label.textContent=String(message||"Unknown startup error");}
+ if(window.__aetherfallShowFallback)window.__aetherfallShowFallback();
+};
+window.addEventListener("error",e=>{
+ if(e.target&&e.target!==window)return;
+ window.__aetherfallShowError((e.message||"Unknown error")+" · "+(e.filename||"")+" : "+(e.lineno||""));
+});
+window.addEventListener("unhandledrejection",e=>window.__aetherfallShowError(e.reason?.stack||e.reason||"Unhandled promise rejection"));
+// If the browser cannot load the 3D engine or create a WebGL context, never leave a black screen.
+window.__aetherfallBooted=false;
+window.setTimeout(()=>{
+ if(!window.__aetherfallBooted){
+  window.__aetherfallShowError("The 3D engine did not finish starting. This usually means WebGL/GPU acceleration is unavailable, or the browser could not reach the Three.js CDN. Try opening this page in Chrome with hardware acceleration enabled and an internet connection. If this page is embedded in a preview frame, use the page's Open/Preview option rather than a download.");
+ }
+},18000);
+
+</script>
+<div id="hud">
+ <div id="brand" class="panel">✦ AETHERFALL — THE UNTAMED REALMS ✦</div>
+ <div id="stats" class="panel">
+  <h2>Adventurer</h2>
+  <div id="level" class="small">Level 1 · Wanderer</div>
+  <div class="small">Health</div><div class="bar"><div id="hp" class="fill" style="background:#cb5e50;width:100%"></div></div>
+  <div class="small">Stamina</div><div class="bar"><div id="stamina" class="fill" style="background:#d4b34d;width:100%"></div></div>
+  <div class="small">Experience</div><div class="bar"><div id="xp" class="fill" style="background:#65b8c7;width:0%"></div></div>
+  <div id="resources" class="small"></div>
+ </div>
+ <div id="quests" class="panel">
+  <h2>Chronicle</h2><div id="quest" class="small"></div>
+  <hr style="border-color:#596b56">
+  <div class="small">Discoveries</div><div id="discoveries" class="small">None</div>
+  <hr style="border-color:#596b56">
+  <div id="weather" class="small">Clear skies</div>
+ </div>
+ <div id="right" class="panel">
+  <h2>World Atlas</h2>
+  <canvas id="mini" width="190" height="100"></canvas>
+  <div id="location" class="small">Verdant Reach</div>
+  <hr style="border-color:#596b56">
+  <div class="small">WASD Move · Mouse Look<br>Space Jump · Shift Sprint<br>E Interact / Gather / Feed Wildlife<br>Explore the Echoing Depths · Find the hidden Sunken Archive<br>Click Attack · F Aether<br>C Climb · B Build<br>I Inventory · K Skills<br>J Journal · M Map<br>Q Dodge · Hold R Block<br>Right-click Capture Mouse</div>
+  <hr style="border-color:#596b56">
+  <button onclick="openMenu('inventory')">Inventory</button>
+  <button onclick="openMenu('build')">Build</button>
+  <button onclick="openMenu('craft')">Craft</button>
+  <button onclick="openMenu('skills')">Skills</button>
+  <button onclick="openMenu('journal')">Journal</button>
+  <button onclick="saveGame()">Save</button>
+ </div>
+ <div id="journey" class="panel"><div id="journeyTitle">THE WANDERER’S PATH</div><div id="journeyText">Follow the land. Unexpected discoveries await beyond familiar trails.</div><div id="journeyBar"><div id="journeyFill"></div></div></div>
+ <div id="bossUI"><strong id="bossname">ANCIENT GUARDIAN</strong><div id="bossbar"><div id="bossfill" style="width:100%"></div></div></div>
+ <div id="bottom" class="panel">
+  <button onclick="attack()">⚔ Attack</button>
+  <button onclick="interact()">Interact</button>
+  <button onclick="ability()">✧ Aether</button>
+  <button onclick="openMenu('build')">Build</button>
+ </div>
+ <div id="crosshair">+</div>
+ <div id="toast"></div>
+ <div id="modal"><div id="modalbox"><button id="close" onclick="closeMenu()">✕ Close</button><div id="modalcontent"></div></div></div>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { clone as cloneSkinnedModel } from "three/addons/utils/SkeletonUtils.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+
+/* =========================================================
+   AETHERFALL: LIVING REALMS
+   Procedural open-world RPG, single HTML file.
+   ========================================================= */
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9bb9c3);
+scene.fog=new THREE.FogExp2(0x9bb9c3,.00034);
+
+const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,2200);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));
+renderer.useLegacyLights=false;
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=.92;
+renderer.physicallyCorrectLights=true;
+renderer.sortObjects=true;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+// Procedural outdoor image-based lighting. This gives PBR surfaces broad sky/ground
+// reflections without requiring a separate HDR download.
+let worldEnvironment=null;
+try{
+ const envCanvas=document.createElement("canvas");envCanvas.width=1024;envCanvas.height=512;
+ const envCtx=envCanvas.getContext("2d");
+ const skyGrad=envCtx.createLinearGradient(0,0,0,512);
+ skyGrad.addColorStop(0,"#52758d");skyGrad.addColorStop(.28,"#a9c3c7");
+ skyGrad.addColorStop(.53,"#d6c9a7");skyGrad.addColorStop(.72,"#756d58");skyGrad.addColorStop(1,"#242c28");
+ envCtx.fillStyle=skyGrad;envCtx.fillRect(0,0,1024,512);
+ const sunGlow=envCtx.createRadialGradient(735,145,4,735,145,175);
+ sunGlow.addColorStop(0,"rgba(255,244,213,1)");sunGlow.addColorStop(.08,"rgba(255,226,174,.7)");
+ sunGlow.addColorStop(.35,"rgba(255,211,158,.16)");sunGlow.addColorStop(1,"rgba(255,211,158,0)");
+ envCtx.fillStyle=sunGlow;envCtx.fillRect(540,0,390,330);
+ for(let i=0;i<38;i++){
+  const x=(i*197+43)%1024,y=100+(i*71)%180;
+  envCtx.fillStyle=`rgba(225,235,224,${.018+(i%5)*.009})`;
+  envCtx.beginPath();envCtx.ellipse(x,y,45+(i%7)*13,8+(i%4)*5,0,0,Math.PI*2);envCtx.fill();
+ }
+ const envTexture=new THREE.CanvasTexture(envCanvas);
+ envTexture.mapping=THREE.EquirectangularReflectionMapping;
+ envTexture.colorSpace=THREE.SRGBColorSpace;
+ const pmrem=new THREE.PMREMGenerator(renderer);
+ pmrem.compileEquirectangularShader();
+ worldEnvironment=pmrem.fromEquirectangular(envTexture).texture;
+ scene.environment=worldEnvironment;
+ scene.environmentIntensity=0.72;
+ envTexture.dispose();pmrem.dispose();
+}catch(envError){console.warn("Environment lighting fallback:",envError);}
+
+document.body.prepend(renderer.domElement);
+renderer.domElement.addEventListener("webglcontextlost",e=>{e.preventDefault();window.__aetherfallShowError("The graphics device reset the WebGL context. Reload the game; reduced graphics settings should help.");});
+let composer=null;
+try{
+ composer=new EffectComposer(renderer);
+ composer.addPass(new RenderPass(scene,camera));
+ const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.12,.48,.96);
+ composer.addPass(bloom);
+}catch(err){console.warn("Post-processing unavailable; using standard renderer.",err);composer=null;}
+
+
+const hemi=new THREE.HemisphereLight(0xe5efff,0x29251e,1.12);
+scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffedda,3.9);
+sun.position.set(-150,220,120);
+sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+sun.shadow.camera.left=-260;sun.shadow.camera.right=260;
+sun.shadow.camera.top=260;sun.shadow.camera.bottom=-260;
+sun.shadow.bias=-.00018;sun.shadow.normalBias=.035;sun.shadow.radius=4;sun.shadow.blurSamples=3;
+scene.add(sun);
+
+const mat=(color,roughness=.88,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+const materials={
+ bark:mat(0x59402d),stone:mat(0x77766e),darkStone:mat(0x444945),
+ leaf:mat(0x34583a),leaf2:mat(0x476c43),gold:mat(0xd7b76f,.35,.55),
+ water: new THREE.MeshPhysicalMaterial({color:0x397d91,roughness:.12,metalness:.08,transparent:true,opacity:.9,clearcoat:1,clearcoatRoughness:.04,reflectivity:.8}),
+ crystal:new THREE.MeshPhysicalMaterial({color:0x69dbe4,roughness:.14,metalness:.12,emissive:0x155b68,emissiveIntensity:.8}),
+ soil:mat(0x654b35),wood:mat(0x795638),metal:mat(0x777e80,.3,.8)
+};
+
+function textureCanvas(size,base,variation,kind){
+ const c=document.createElement("canvas");c.width=c.height=size;
+ const ctx=c.getContext("2d",{alpha:false});
+ ctx.fillStyle=base;ctx.fillRect(0,0,size,size);
+ // Multi-scale pigment variation: broad mottling first, then fine surface grain.
+ for(let i=0;i<22000;i++){
+  const x=Math.random()*size,y=Math.random()*size,a=Math.random()*(kind==="stone"?.20:.14);
+  ctx.fillStyle=`rgba(${variation},${a})`;
+  if(kind==="stone")ctx.fillRect(x,y,rand(2,18),rand(1,9));
+  else if(kind==="soil")ctx.fillRect(x,y,rand(1,5),rand(1,4));
+  else ctx.fillRect(x,y,rand(1,3),rand(2,18));
+ }
+ if(kind==="wood"){
+  // Long interrupted fibers and dark growth seams.
+  for(let i=0;i<420;i++){
+   const x=Math.random()*size,y=Math.random()*size;
+   ctx.strokeStyle=Math.random()>.5?"rgba(24,14,8,.20)":"rgba(220,174,111,.12)";
+   ctx.lineWidth=rand(.4,2.2);ctx.beginPath();ctx.moveTo(x,y);
+   ctx.bezierCurveTo(x+rand(-5,5),y+size*.12,x+rand(-4,4),y+size*.25,x+rand(-5,5),y+size*.42);ctx.stroke();
+  }
+  for(let i=0;i<35;i++){const x=Math.random()*size,y=Math.random()*size;ctx.strokeStyle="rgba(28,17,10,.28)";ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(x,y,rand(2,8),rand(5,20),0,0,Math.PI*2);ctx.stroke();}
+ }else if(kind==="stone"){
+  // Weathered mineral flecks, tiny pits, and occasional branching hairline cracks.
+  for(let i=0;i<180;i++){const x=Math.random()*size,y=Math.random()*size;ctx.strokeStyle=Math.random()>.5?"rgba(25,29,27,.25)":"rgba(238,232,211,.19)";ctx.lineWidth=rand(.5,1.5);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+rand(-18,18),y+rand(4,22));ctx.lineTo(x+rand(-22,22),y+rand(8,36));ctx.stroke();}
+  for(let i=0;i<1300;i++){const x=Math.random()*size,y=Math.random()*size,r=rand(.4,2.2);ctx.fillStyle=Math.random()>.5?"rgba(20,24,22,.20)":"rgba(240,236,220,.22)";ctx.beginPath();ctx.ellipse(x,y,r,r*rand(.5,1.8),0,0,Math.PI*2);ctx.fill();}
+ }else if(kind==="soil"){
+  // Individual grit grains and small organic fragments.
+  for(let i=0;i<5000;i++){const x=Math.random()*size,y=Math.random()*size,r=rand(.35,1.8);ctx.fillStyle=Math.random()>.5?"rgba(24,19,13,.32)":"rgba(208,180,128,.28)";ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
+  for(let i=0;i<240;i++){ctx.strokeStyle="rgba(40,58,31,.22)";ctx.lineWidth=rand(.5,1.4);ctx.beginPath();const x=Math.random()*size,y=Math.random()*size;ctx.moveTo(x,y);ctx.quadraticCurveTo(x+rand(-8,8),y+rand(-8,8),x+rand(-18,18),y+rand(-18,18));ctx.stroke();}
+ }else if(kind==="grass"){
+  // Fine organic strands and tiny leaf fragments in the ground albedo.
+  for(let i=0;i<3000;i++){const x=Math.random()*size,y=Math.random()*size;ctx.strokeStyle=Math.random()>.5?"rgba(22,49,22,.22)":"rgba(183,198,111,.20)";ctx.lineWidth=rand(.35,1.1);ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+rand(-3,3),y+rand(1,5),x+rand(-5,5),y+rand(4,12));ctx.stroke();}
+ }
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
+ t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;
+ return t;
+}
+function rand(a,b){return a+Math.random()*(b-a)}
+const barkTexture=textureCanvas(256,"#59402d","255,220,170","wood");
+const stoneTexture=textureCanvas(256,"#77766e","255,255,255","stone");
+const soilTexture=textureCanvas(256,"#604b35","255,225,170","soil");
+const grassTexture=textureCanvas(256,"#426341","190,255,190","grass");
+function makeDetailMaps(size,seed){
+ const h=new Float32Array(size*size);let state=seed>>>0;
+ const rnd=()=>{state=(state*1664525+1013904223)>>>0;return state/4294967296};
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){const i=y*size+x;h[i]=.5+Math.sin(x*.075+seed)*Math.cos(y*.061+seed*.7)*.18+Math.sin(x*.29+y*.17+seed)*.08+(rnd()-.5)*.18;}
+ const nc=document.createElement("canvas"),rc=document.createElement("canvas");nc.width=nc.height=rc.width=rc.height=size;
+ const nctx=nc.getContext("2d"),rctx=rc.getContext("2d"),ni=nctx.createImageData(size,size),ri=rctx.createImageData(size,size);
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=y*size+x,dx=(h[y*size+(x+1)%size]-h[i])*.9,dy=(h[((y+1)%size)*size+x]-h[i])*.9,nx=-dx,ny=-dy,nz=1,inv=1/Math.hypot(nx,ny,nz);
+  ni.data[i*4]=Math.round((nx*inv*.5+.5)*255);ni.data[i*4+1]=Math.round((ny*inv*.5+.5)*255);ni.data[i*4+2]=Math.round((nz*inv*.5+.5)*255);ni.data[i*4+3]=255;
+  const r=Math.round(145+h[i]*100);ri.data[i*4]=ri.data[i*4+1]=ri.data[i*4+2]=r;ri.data[i*4+3]=255;
+ }
+ nctx.putImageData(ni,0,0);rctx.putImageData(ri,0,0);
+ const normal=new THREE.CanvasTexture(nc),rough=new THREE.CanvasTexture(rc);
+ for(const t of [normal,rough]){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;t.colorSpace=THREE.NoColorSpace;}
+ return {normal,rough};
+}
+const groundDetail=makeDetailMaps(512,19),barkDetail=makeDetailMaps(512,47),stoneDetail=makeDetailMaps(512,83),soilDetail=makeDetailMaps(512,131);
+const barkMat=new THREE.MeshStandardMaterial({map:barkTexture,normalMap:barkDetail.normal,roughnessMap:barkDetail.rough,color:0xffffff,roughness:.96,metalness:0});
+const rockMat=new THREE.MeshStandardMaterial({map:stoneTexture,normalMap:stoneDetail.normal,roughnessMap:stoneDetail.rough,color:0xffffff,roughness:1});
+const soilMat=new THREE.MeshStandardMaterial({map:soilTexture,normalMap:soilDetail.normal,roughnessMap:soilDetail.rough,color:0xffffff,roughness:1,normalScale:new THREE.Vector2(.48,.48)});
+grassTexture.repeat.set(34,34);barkTexture.repeat.set(2,5);stoneTexture.repeat.set(3,3);soilTexture.repeat.set(4,4);
+
+const WORLD=1100;
+function heightAt(x,z){
+ let hills=Math.sin(x*.009)*5+Math.cos(z*.012)*4+Math.sin((x+z)*.007)*5+Math.sin(x*.025+z*.018)*1.2;
+ let mountain=Math.max(0,1-Math.hypot(x-290,z-230)/220);
+ let frost=Math.max(0,1-Math.hypot(x+350,z-300)/210);
+ return hills+mountain*mountain*62+frost*frost*45;
+}
+function regionAt(x,z){
+ if(Math.hypot(x-290,z-230)<230)return "Crownspine Mountains";
+ if(Math.hypot(x+350,z-300)<220)return "Frostfang Ridge";
+ if(x>180&&z<-150)return "Whispering Glade";
+ if(x<-180&&z>150)return "Sunken March";
+ if(x>250&&z>220)return "Ancient Wilds";
+ return "Verdant Reach";
+}
+function makeMesh(geo,material,x,y,z,parent=scene){
+ const m=new THREE.Mesh(geo,material);m.position.set(x,y,z);
+ m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+}
+
+/* Detailed rolling terrain */
+const groundGeo=new THREE.PlaneGeometry(WORLD,WORLD,280,280);
+groundGeo.rotateX(-Math.PI/2);
+const pos=groundGeo.attributes.position,terrainColors=[];
+for(let i=0;i<pos.count;i++){
+ const x=pos.getX(i),z=pos.getZ(i);pos.setY(i,heightAt(x,z));
+ const region=regionAt(x,z);
+ let c=new THREE.Color(region==="Sunken March"?0x405c46:region==="Frostfang Ridge"?0x999d9a:region==="Crownspine Mountains"?0x66665d:region==="Whispering Glade"?0x52784b:0x52734a);
+ let noise=(Math.sin(x*.09+z*.07)+Math.cos(z*.08-x*.04))*.025;
+ c.offsetHSL(0,0,noise);terrainColors.push(c.r,c.g,c.b);
+}
+groundGeo.setAttribute("color",new THREE.Float32BufferAttribute(terrainColors,3));
+groundGeo.setAttribute("uv2",new THREE.BufferAttribute(groundGeo.attributes.uv.array,2));
+groundGeo.computeVertexNormals();
+const ground=makeMesh(groundGeo,new THREE.MeshStandardMaterial({vertexColors:true,map:grassTexture,normalMap:groundDetail.normal,roughnessMap:groundDetail.rough,roughness:.98,metalness:0,normalScale:new THREE.Vector2(.4,.4)}),0,0,0);
+ground.receiveShadow=true;
+// Dense individual grass blades, arranged in natural multi-blade tufts.
+// Each blade is its own instanced mesh element (not a flat grass carpet).
+const bladeShape=new THREE.BufferGeometry();
+const bladePositions=[
+ -.034,0,0, .034,0,0,
+ -.026,.13,.006, .026,.13,.006,
+ -.017,.27,.018, .017,.27,.018,
+ -.008,.39,.034, .008,.39,.034,
+ -.001,.49,.052, .001,.49,.052
+];
+const bladeIndices=[];
+for(let row=0;row<4;row++){const a=row*2;bladeIndices.push(a,a+2,a+1,a+1,a+2,a+3);}
+bladeShape.setAttribute("position",new THREE.Float32BufferAttribute(bladePositions,3));
+bladeShape.setIndex(bladeIndices);bladeShape.computeVertexNormals();
+const grassBladeMat=new THREE.MeshStandardMaterial({
+ color:0xffffff,roughness:.94,side:THREE.DoubleSide,
+ vertexColors:false
+});
+const grassBladeCount=105000;
+const grassInstances=new THREE.InstancedMesh(bladeShape,grassBladeMat,grassBladeCount);
+grassInstances.castShadow=false;grassInstances.receiveShadow=true;
+grassInstances.frustumCulled=false;
+const grassDummy=new THREE.Object3D();
+const grassPalette=[0x526f38,0x668746,0x78964d,0x879b55,0x4b6937,0x9aa85d,0x5b7d40];
+let grassIndex=0;
+for(let tuft=0;tuft<35000;tuft++){
+ const gx=rand(-WORLD/2+8,WORLD/2-8),gz=rand(-WORLD/2+8,WORLD/2-8);
+ // Keep the village square and river corridor readable and walkable.
+ if(Math.hypot(gx-(-35),gz-(-30))<17 || (gx>-215&&gx<-190&&gz>-430&&gz<410))continue;
+ const gy=heightAt(gx,gz);
+ const region=regionAt(gx,gz);
+ if(region==="Frostfang Ridge" && gy>20)continue;
+ // Reject steep slopes so grass roots sit naturally in the terrain instead of floating.
+ const slopeX=Math.abs(heightAt(gx+2,gz)-heightAt(gx-2,gz));
+ const slopeZ=Math.abs(heightAt(gx,gz+2)-heightAt(gx,gz-2));
+ if(Math.hypot(slopeX,slopeZ)>5.8)continue;
+ const blades=3;
+ for(let b=0;b<blades && grassIndex<grassBladeCount;b++){
+  const angle=rand(0,Math.PI*2),scale=rand(.68,1.42);
+  grassDummy.position.set(gx+rand(-.12,.12),gy+.015,gz+rand(-.12,.12));
+  grassDummy.rotation.set(rand(-.12,.12),angle,rand(-.22,.22));
+  grassDummy.scale.set(scale,scale*rand(.78,1.28),scale);
+  grassDummy.updateMatrix();
+  grassInstances.setMatrixAt(grassIndex,grassDummy.matrix);
+  const color=new THREE.Color(grassPalette[Math.floor(rand(0,grassPalette.length))]);
+  color.multiplyScalar(rand(.82,1.16));
+  grassInstances.setColorAt(grassIndex,color);
+  grassIndex++;
+ }
+}
+grassInstances.count=grassIndex;
+grassInstances.instanceMatrix.needsUpdate=true;
+if(grassInstances.instanceColor)grassInstances.instanceColor.needsUpdate=true;
+scene.add(grassInstances);
+
+// A subtle fine-grain surface response gives terrain and stone more natural light scatter.
+function makeTerrainPBRMaps(size=512){
+ // A layered height field creates a coherent tangent-space normal map rather than random RGB noise.
+ const heights=new Float32Array(size*size);
+ const hash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n)};
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=y*size+x;
+  heights[i]=.52
+   +Math.sin(x*.075+Math.sin(y*.031)*2)*.075
+   +Math.sin(y*.11+x*.023)*.045
+   +(hash(x,y)-.5)*.12
+   +(hash(Math.floor(x/5),Math.floor(y/5))-.5)*.09;
+ }
+ const normalData=new Uint8Array(size*size*4),roughData=new Uint8Array(size*size*4),aoData=new Uint8Array(size*size*4);
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=y*size+x, l=heights[y*size+(x+size-1)%size],r=heights[y*size+(x+1)%size];
+  const u=heights[((y+size-1)%size)*size+x],d=heights[((y+1)%size)*size+x];
+  const nx=-(r-l)*3.4,ny=-(d-u)*3.4,nz=1,len=Math.hypot(nx,ny,nz),j=i*4;
+  normalData[j]=Math.round((nx/len*.5+.5)*255);
+  normalData[j+1]=Math.round((ny/len*.5+.5)*255);
+  normalData[j+2]=Math.round((nz/len*.5+.5)*255);normalData[j+3]=255;
+  const rough=205+Math.round((hash(x*3,y*3)-.5)*42);
+  roughData[j]=roughData[j+1]=roughData[j+2]=rough;roughData[j+3]=255;
+  const ao=218-Math.round(Math.abs(heights[i]-.52)*85);
+  aoData[j]=aoData[j+1]=aoData[j+2]=ao;aoData[j+3]=255;
+ }
+ const make=(data)=>{const t=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(34,34);t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.needsUpdate=true;return t;};
+ return {normal:make(normalData),roughness:make(roughData),ao:make(aoData)};
+}
+const terrainPBR=makeTerrainPBRMaps();
+ground.material.normalMap=terrainPBR.normal;
+ground.material.normalScale.set(.34,.34);
+ground.material.roughnessMap=terrainPBR.roughness;
+ground.material.aoMap=terrainPBR.ao;
+ground.material.roughness=.98;
+ground.material.needsUpdate=true;
+materials.water.normalMap=terrainPBR.normal.clone();
+materials.water.normalMap.needsUpdate=true;
+materials.water.normalScale.set(.18,.42);
+materials.water.roughness=.16;
+materials.water.clearcoat=1;
+materials.water.clearcoatRoughness=.045;
+materials.water.needsUpdate=true;
+barkMat.normalMap=terrainPBR.normal;barkMat.normalScale.set(.16,.32);
+rockMat.normalMap=terrainPBR.normal;rockMat.normalScale.set(.22,.22);
+soilMat.normalMap=terrainPBR.normal;soilMat.normalScale.set(.3,.3);
+barkMat.roughnessMap=terrainPBR.roughness;rockMat.roughnessMap=terrainPBR.roughness;
+
+
+/* Forests with layered crowns, trunks, roots and undergrowth */
+let objects=[],enemies=[],npcs=[],buildings=[],settlers=[],farmPlots=[];
+function makeTree(x,z,s=1){
+ const g=new THREE.Group();
+ const trunk=makeMesh(new THREE.CylinderGeometry(.22*s,.42*s,3.5*s,9),barkMat,0,1.75*s,0,g);
+ for(let j=0;j<4;j++){
+  const crown=makeMesh(new THREE.IcosahedronGeometry((1.45-j*.13)*s,2),j%2?materials.leaf:materials.leaf2,0,(3.1+j*.72)*s,0,g);
+  crown.scale.set(1.15,1.2,1);
+ }
+ for(let j=0;j<4;j++){
+  let root=makeMesh(new THREE.CylinderGeometry(.04*s,.2*s,1.5*s,7),barkMat,Math.sin(j*Math.PI/2)*.5*s,.25*s,Math.cos(j*Math.PI/2)*.5*s,g);
+  root.rotation.z=Math.sin(j*Math.PI/2)*.5;root.rotation.x=Math.cos(j*Math.PI/2)*.5;
+ }
+ // Tapered limbs and small leaf clusters make the canopy read as layered foliage at close range.
+ for(let j=0;j<7;j++){
+  const a=j/7*Math.PI*2, y=2.8*s+rand(.1,1.5)*s;
+  const branch=makeMesh(new THREE.CylinderGeometry(.045*s,.12*s,1.65*s,7),barkMat,Math.cos(a)*.58*s,y,Math.sin(a)*.58*s,g);
+  branch.rotation.z=Math.cos(a)*-.72;branch.rotation.x=Math.sin(a)*.72;
+  const cluster=makeMesh(new THREE.IcosahedronGeometry(rand(.48,.78)*s,2),j%2?materials.leaf:materials.leaf2,Math.cos(a)*1.12*s,y+.62*s,Math.sin(a)*1.12*s,g);
+  cluster.scale.set(1.25,.82,1.1);
+ }
+ // Raised bark scars and ridges catch directional light on the trunk.
+ for(let j=0;j<5;j++){
+  const ridge=makeMesh(new THREE.CylinderGeometry(.012*s,.028*s,.65*s,5),materials.bark,rand(-.12,.12)*s,(.55+j*.48)*s,rand(-.12,.12)*s,g);
+  ridge.rotation.z=rand(-.16,.16);
+ }
+ g.position.set(x,heightAt(x,z),z);scene.add(g);
+ objects.push({x,z,type:"tree",mesh:g,alive:true,windPhase:rand(0,Math.PI*2),windBase:g.rotation.z});
+}
+function makeRock(x,z,ore=false){
+ const g=new THREE.Group();
+ const stone=ore?mat(0x776f5e,.82):rockMat;
+ for(let i=0;i<3;i++){
+  const m=makeMesh(new THREE.DodecahedronGeometry(rand(.7,1.6),2),stone,rand(-.6,.6),rand(.2,.8),rand(-.6,.6),g);
+  m.scale.set(rand(.8,1.3),rand(.6,1.1),rand(.8,1.3));
+  m.rotation.set(rand(-.3,.3),rand(0,Math.PI*2),rand(-.3,.3));
+  if(!ore&&i===0){
+   const moss=makeMesh(new THREE.SphereGeometry(.55,10,8),mat(0x526d42,1),m.position.x,m.position.y+.62,m.position.z,g);
+   moss.scale.set(1.35,.22,.9);
+  }
+ }
+ // Loose chips at the foot of each outcrop make the contact with the soil less artificial.
+ for(let i=0;i<5;i++){
+  const chip=makeMesh(new THREE.DodecahedronGeometry(rand(.12,.28),1),stone,rand(-1.5,1.5),rand(.08,.18),rand(-1.5,1.5),g);
+  chip.rotation.set(rand(0,2),rand(0,2),rand(0,2));
+ }
+ g.position.set(x,heightAt(x,z),z);scene.add(g);
+ objects.push({x,z,type:ore?"ore":"rock",mesh:g,alive:true});
+}
+function makePlant(x,z,type){
+ const g=new THREE.Group();
+ if(type==="crystal"){
+  for(let i=0;i<4;i++){
+   const crystal=makeMesh(new THREE.OctahedronGeometry(rand(.45,.9)),materials.crystal,rand(-.5,.5),rand(.4,1.1),rand(-.5,.5),g);
+   crystal.scale.y=1.8;
+  }
+ }else{
+  for(let i=0;i<5;i++){
+   let stem=makeMesh(new THREE.CylinderGeometry(.025,.04,.65,5),mat(0x63864b),rand(-.3,.3),.3,rand(-.3,.3),g);
+   stem.rotation.z=rand(-.5,.5);
+   makeMesh(new THREE.SphereGeometry(.18,7,6),mat(type==="herbs"?0x9dbf63:0xd5bd74),stem.position.x,.6,stem.position.z,g);
+  }
+ }
+ g.position.set(x,heightAt(x,z),z);scene.add(g);
+ objects.push({x,z,type,mesh:g,alive:true});
+}
+for(let i=0;i<1100;i++){
+ const x=rand(-520,520),z=rand(-520,520),region=regionAt(x,z),r=Math.random();
+ if(region==="Crownspine Mountains"||region==="Frostfang Ridge"){
+  if(r<.68)makeRock(x,z,r<.2);else if(r<.86)makePlant(x,z,"crystal");else makeTree(x,z,.6);
+ }else if(region==="Sunken March"){
+  if(r<.5)makeTree(x,z,rand(.6,1));else if(r<.8)makePlant(x,z,"herbs");else makeRock(x,z);
+ }else{
+  if(r<.58)makeTree(x,z,rand(.7,1.35));else if(r<.79)makeRock(x,z);
+  else makePlant(x,z,r<.92?"herbs":"crystal");
+ }
+}
+
+// Flowering ground cover uses instancing: thousands of visible flowers in only two draw calls.
+const flowerPalette=[0xe6d49a,0xd9a8b8,0x9fb9d7,0xe7e1ce,0xd8b45c];
+const flowerCount=1850;
+const flowerStemGeo=new THREE.CylinderGeometry(.012,.022,.32,5);
+const flowerHeadGeo=new THREE.SphereGeometry(.085,7,6);
+const flowerStemMat=new THREE.MeshStandardMaterial({color:0x587743,roughness:1});
+const flowerHeadMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.82});
+const flowerStems=new THREE.InstancedMesh(flowerStemGeo,flowerStemMat,flowerCount);
+const flowerHeads=new THREE.InstancedMesh(flowerHeadGeo,flowerHeadMat,flowerCount);
+flowerStems.castShadow=false;flowerHeads.castShadow=false;
+flowerStems.receiveShadow=true;flowerHeads.receiveShadow=true;
+const flowerDummy=new THREE.Object3D();
+for(let i=0;i<flowerCount;i++){
+ const x=rand(-500,500),z=rand(-500,500);
+ if(regionAt(x,z)==="Crownspine Mountains"){i--;continue;}
+ const h=rand(.18,.42),y=heightAt(x,z);
+ flowerDummy.position.set(x,y+h*.5,z);flowerDummy.rotation.set(0,rand(0,Math.PI*2),rand(-.12,.12));flowerDummy.scale.setScalar(rand(.7,1.3));flowerDummy.updateMatrix();flowerStems.setMatrixAt(i,flowerDummy.matrix);
+ flowerDummy.position.y=y+h;flowerDummy.scale.setScalar(rand(.7,1.2));flowerDummy.updateMatrix();flowerHeads.setMatrixAt(i,flowerDummy.matrix);
+ flowerHeads.setColorAt(i,new THREE.Color(flowerPalette[Math.floor(rand(0,flowerPalette.length))]));
+}
+flowerStems.instanceMatrix.needsUpdate=true;flowerHeads.instanceMatrix.needsUpdate=true;
+if(flowerHeads.instanceColor)flowerHeads.instanceColor.needsUpdate=true;
+scene.add(flowerStems,flowerHeads);
+for(let logIndex=0;logIndex<65;logIndex++){
+ const x=rand(-480,480),z=rand(-480,480);
+ if(Math.hypot(x+35,z+30)<48)continue;
+ const length=rand(2.2,5.5),log=new THREE.Group();
+ const trunk=makeMesh(new THREE.CylinderGeometry(.18,.28,length,9),barkMat,0,.25,0,log);
+ trunk.rotation.z=Math.PI/2;trunk.rotation.x=rand(-.12,.12);
+ for(let moss=0;moss<3;moss++){
+  const patch=makeMesh(new THREE.SphereGeometry(.28,8,6),mat(0x506b3d,1),rand(-length*.35,length*.35),.48,rand(-.18,.18),log);
+  patch.scale.set(1,.25,1.4);
+ }
+ log.position.set(x,heightAt(x,z),z);log.rotation.y=rand(0,Math.PI*2);scene.add(log);
+}
+
+/* Mountains and a winding river */
+for(let i=0;i<34;i++){
+ const a=i/34*Math.PI*2,x=290+Math.cos(a)*rand(100,170),z=230+Math.sin(a)*rand(100,170);
+ const peak=makeMesh(new THREE.ConeGeometry(rand(13,24),rand(35,75),7),mat(0x77776f),x,heightAt(x,z)+15,z);
+ peak.rotation.z=rand(-.12,.12);
+}
+for(let i=0;i<22;i++){
+ const x=-350+rand(-130,130),z=300+rand(-120,120);
+ makeMesh(new THREE.ConeGeometry(rand(12,22),rand(30,55),7),mat(0x9b9d99),x,heightAt(x,z)+12,z);
+}
+const riverPoints=[];
+for(let i=0;i<55;i++){
+ let z=-420+i*15,x=-205+Math.sin(i*.17)*40;
+ riverPoints.push(new THREE.Vector3(x,heightAt(x,z)-.65,z));
+}
+const riverCurve=new THREE.CatmullRomCurve3(riverPoints);
+const river=makeMesh(new THREE.TubeGeometry(riverCurve,300,3.2,10,false),materials.water,0,0,0);
+const riverbank=makeMesh(new THREE.TubeGeometry(riverCurve,300,4.6,8,false),mat(0x82745b),0,0,0);
+riverbank.position.y-=.5;river.renderOrder=2;
+
+/* Village */
+const villageCenter={x:-35,z:-30};
+function makeHouse(x,z,type="Hut"){
+ const g=new THREE.Group();
+ const wall=mat(type==="Workshop"?0x806044:0x92734f);
+ makeMesh(new THREE.BoxGeometry(5.5,3.5,4.6),wall,0,1.75,0,g);
+ const roof=makeMesh(new THREE.ConeGeometry(4.4,2.7,4),mat(0x594033),0,4.7,0,g);
+ roof.rotation.y=Math.PI/4;
+ makeMesh(new THREE.BoxGeometry(1,1.9,.15),mat(0x34241c),0,.95,2.36,g);
+ for(let s of [-1,1]){
+  makeMesh(new THREE.BoxGeometry(.85,.85,.12),mat(0x8cbdc0,.3),s*1.55,2.25,2.37,g);
+ }
+ g.position.set(x,heightAt(x,z),z);scene.add(g);
+ buildings.push({x,z,type,mesh:g});
+}
+makeHouse(-35,-30,"Hut");makeHouse(-47,-26,"Hut");makeHouse(-24,-45,"Workshop");
+const well=makeMesh(new THREE.CylinderGeometry(2,2,1.2,16),rockMat,-34,heightAt(-34,-48)+.6,-48);
+makeMesh(new THREE.CylinderGeometry(1.2,1.2,.15,16),materials.water,-34,heightAt(-34,-48)+1.25,-48);
+makeMesh(new THREE.CylinderGeometry(.12,.12,5,8),barkMat,-34,heightAt(-34,-48)+3.5,-48);
+makeMesh(new THREE.CylinderGeometry(.12,.12,5,8),barkMat,-36.5,heightAt(-36.5,-48)+3.5,-48);
+
+/* Character model with visible armor and equipment */
+const player=new THREE.Group();
+const skin=mat(0xc69b77,.82),cloth=mat(0x354e49,.96),leather=mat(0x493326,.9),armor=mat(0x777e80,.3,.7);
+const shirt=mat(0x526b60,.94),shirtDark=mat(0x293b36,.96),trouserMat=mat(0x343b39,.98),bootMat=mat(0x30231b,.82),brass=mat(0x987342,.42,.58),cloakMat=mat(0x49313a,.96);
+makeMesh(new THREE.CapsuleGeometry(.39,.8,6,14),skin,0,1.2,0,player);
+const tunic=makeMesh(new THREE.BoxGeometry(.86,.86,.62),shirt,0,1.28,0,player);
+tunic.scale.set(1,1,1);
+const chestPanel=makeMesh(new THREE.BoxGeometry(.36,.66,.035),shirtDark,0,1.29,.327,player);
+const head=makeMesh(new THREE.SphereGeometry(.32,24,18),skin,0,2.08,0,player);
+makeMesh(new THREE.SphereGeometry(.35,18,12,0,Math.PI*2,0,Math.PI*.55),leather,0,2.18,0,player);
+// A layered travel outfit: collar, shoulder mantle, belt, pouches, trousers and boots.
+makeMesh(new THREE.TorusGeometry(.28,.075,8,18),leather,0,1.77,0,player).rotation.x=Math.PI/2;
+makeMesh(new THREE.BoxGeometry(.94,.17,.68),shirtDark,0,1.72,0,player);
+makeMesh(new THREE.BoxGeometry(.9,.105,.65),leather,0,.91,0,player);
+makeMesh(new THREE.BoxGeometry(.19,.15,.055),brass,0,.91,.34,player);
+makeMesh(new THREE.BoxGeometry(.22,.25,.18),leather,-.53,1.05,.12,player);
+makeMesh(new THREE.BoxGeometry(.18,.2,.16),leather,.53,1.05,.12,player);
+const cloak=makeMesh(new THREE.BoxGeometry(.72,.95,.12),cloakMat,0,1.23,-.37,player);
+cloak.rotation.x=-.12;
+const limbs=[];
+const sleeves=[],trousers=[],boots=[];
+for(let side of [-1,1]){
+ const arm=makeMesh(new THREE.CapsuleGeometry(.145,.58,5,10),shirt,side*.5,1.34,0,player);
+ sleeves.push(arm);
+ const forearm=makeMesh(new THREE.CapsuleGeometry(.145,.25,4,9),leather,side*.5,1.02,.015,player);
+ makeMesh(new THREE.BoxGeometry(.31,.12,.34),brass,side*.5,1.13,.02,player);
+ const leg=makeMesh(new THREE.CapsuleGeometry(.17,.57,5,10),trouserMat,side*.23,.49,0,player);
+ trousers.push(leg);
+ const boot=makeMesh(new THREE.BoxGeometry(.34,.23,.52),bootMat,side*.23,.18,.08,player);
+ boots.push(boot);
+ limbs.push(arm,leg);
+}
+// Cross-body leather strap and a small bedroll make the silhouette read as an equipped adventurer.
+const strap=makeMesh(new THREE.BoxGeometry(.13,.98,.075),leather,.19,1.34,.34,player);
+strap.rotation.z=-.36;
+makeMesh(new THREE.CylinderGeometry(.09,.09,.42,10),mat(0x8c6841,.85),-.43,1.53,-.12,player).rotation.z=Math.PI/2;
+const armorPieces=[];
+function addArmor(){
+ for(let a of armorPieces)player.remove(a);
+ armorPieces.length=0;
+ const equipped=player.userData.armor||0;
+ if(equipped>=1){
+  armorPieces.push(makeMesh(new THREE.BoxGeometry(.92,.5,.66),armor,0,1.5,0,player));
+  for(let s of [-1,1])armorPieces.push(makeMesh(new THREE.SphereGeometry(.25),armor,s*.52,1.65,0,player));
+ }
+ if(equipped>=2){
+  armorPieces.push(makeMesh(new THREE.CylinderGeometry(.12,.12,.75,8),materials.metal,.58,1.25,0,player));
+  armorPieces.push(makeMesh(new THREE.SphereGeometry(.36,12,10),armor,0,2.1,0,player));
+ }
+}
+player.position.set(0,heightAt(0,0),0);scene.add(player);
+// Persistent visible adventurer equipment: a sheathed sword and travel shield.
+const equipmentRig=new THREE.Group();
+const swordGrip=makeMesh(new THREE.CylinderGeometry(.055,.065,.38,10),mat(0x49301f,.88),0,.72,0,equipmentRig);
+const swordGuard=makeMesh(new THREE.BoxGeometry(.42,.075,.12),mat(0xa8894f,.38,.68),0,.94,0,equipmentRig);
+const swordBlade=makeMesh(new THREE.BoxGeometry(.13,1.18,.045),mat(0xaebbc0,.24,.82),0,1.55,0,equipmentRig);
+swordBlade.rotation.z=-.04;
+const swordTip=makeMesh(new THREE.ConeGeometry(.092,.22,4),mat(0xaebbc0,.24,.82),0,2.25,0,equipmentRig);
+swordTip.rotation.z=Math.PI;
+equipmentRig.position.set(.57,.03,-.22);
+equipmentRig.rotation.z=-.2;
+player.add(equipmentRig);
+const shieldRig=new THREE.Group();
+makeMesh(new THREE.CylinderGeometry(.48,.48,.13,12),mat(0x68472e,.9),0,0,0,shieldRig);
+makeMesh(new THREE.CylinderGeometry(.36,.36,.145,12),mat(0x9a7949,.5,.5),0,.025,.015,shieldRig);
+makeMesh(new THREE.SphereGeometry(.105,12,8),mat(0xc7a45d,.32,.7),0,.12,.06,shieldRig);
+shieldRig.position.set(-.35,1.3,-.43);shieldRig.rotation.x=.18;shieldRig.rotation.z=-.16;player.add(shieldRig);
+
+// Load a real skinned, animated GLB adventurer. The hand-built outfit remains
+// visible until the model finishes loading, so slow connections never show an empty player.
+const proceduralAvatarParts=[...player.children].filter(o=>o!==equipmentRig&&o!==shieldRig);
+let avatarMixer=null,avatarActions={},activeAvatarAction=null,avatarLoaded=false;
+const avatarLoader=new GLTFLoader();
+avatarLoader.load(
+ "https://threejs.org/examples/models/gltf/Soldier.glb",
+ gltf=>{
+  const avatar=gltf.scene;
+  avatar.scale.setScalar(1.02);
+  avatar.position.set(0,0,0);
+
+  avatar.traverse(o=>{
+   if(o.isMesh){o.castShadow=true;o.receiveShadow=true;
+    if(o.material){o.material.roughness=Math.max(.48,o.material.roughness??.8);o.material.metalness=Math.min(.22,o.material.metalness??0);}
+   }
+  });
+  player.add(avatar);
+  proceduralAvatarParts.forEach(o=>o.visible=false);
+  avatarMixer=new THREE.AnimationMixer(avatar);
+  for(const clip of gltf.animations){
+   const action=avatarMixer.clipAction(clip);
+   avatarActions[clip.name.toLowerCase()]=action;
+  }
+  const idle=avatarActions["idle"]||Object.values(avatarActions)[0];
+  if(idle){idle.play();activeAvatarAction=idle;}
+  avatarLoaded=true;
+  toast("Your detailed adventurer has arrived.");
+ },
+ undefined,
+ err=>console.warn("3D adventurer model could not load; using built-in character.",err)
+);
+function setAvatarMotion(moving,sprinting){
+ if(!avatarLoaded)return;
+ const name=sprinting?"run":moving?"walk":"idle";
+ let next=avatarActions[name];
+ if(!next)next=avatarActions["idle"]||Object.values(avatarActions)[0];
+ if(next&&next!==activeAvatarAction){
+  next.reset().fadeIn(.18).play();
+  if(activeAvatarAction)activeAvatarAction.fadeOut(.18);
+  activeAvatarAction=next;
+ }
+}
+
+let yaw=0,pitch=.2,cameraDistance=8,mouseLocked=false,modalOpen=false;
+renderer.domElement.addEventListener("contextmenu",e=>e.preventDefault());
+renderer.domElement.addEventListener("mousedown",e=>{if(e.button===2)renderer.domElement.requestPointerLock();if(e.button===0&&!modalOpen)attack()});
+document.addEventListener("pointerlockchange",()=>mouseLocked=document.pointerLockElement===renderer.domElement);
+document.addEventListener("mousemove",e=>{if(mouseLocked){yaw-=e.movementX*.0025;pitch=THREE.MathUtils.clamp(pitch+e.movementY*.002,-.2,.7)}});
+addEventListener("wheel",e=>cameraDistance=THREE.MathUtils.clamp(cameraDistance+e.deltaY*.008,4,14),{passive:true});
+
+/* Player state */
+const resources={wood:0,stone:0,fiber:0,herbs:0,crystal:0,meat:0,ore:0,food:0,coins:30};
+const inventory={woodenSword:1,healingTonic:2,ironSword:0,ironArmor:0,crystalCharm:0};
+const skills={combat:0,survival:0,gathering:0,exploration:0};
+let level=1,xp=0,kills=0,health=100,maxHealth=100,stamina=100;
+let questStage=0,day=1,clock=.25,daylight=.5,weather="Clear skies",discoveries=new Set();
+let velocityY=0,onGround=true,climbing=false,walkTime=0;
+let invulnerable=0,attackCooldown=0,abilityCooldown=0,toastTimer=0,bossEncounter=null;
+let dodgeCooldown=0,dodgeTime=0,dodgeX=0,dodgeZ=0,blockFlash=0;
+let inCave=false,caveReturn={x:0,z:0};
+// Travel is now a changing activity, not just empty distance between objectives.
+let travelDistance=0,travelSinceEncounter=0,travelClock=0,activeTrailEvent=null,trailEventSerial=0;
+const recentTrailEvents=[];
+const trailEventTypes=[
+ {id:"wayfarer",name:"A stranded wayfarer",hint:"A traveller is sheltering beside the path.",color:0xe7c47c},
+ {id:"cache",name:"A forgotten supply cache",hint:"A weathered chest is half-buried nearby.",color:0x9cba83},
+ {id:"spring",name:"An aether spring",hint:"Blue light ripples across a hidden pool.",color:0x79d9e8},
+ {id:"tracks",name:"Fresh giant tracks",hint:"Something enormous passed through here.",color:0xc49a79},
+ {id:"shrine",name:"A roadside shrine",hint:"An old shrine hums with dormant energy.",color:0xc5a4f2},
+ {id:"herbs",name:"A rare herb clearing",hint:"Unusual plants glow beneath the canopy.",color:0x9fdb8d}
+];
+function distance(a,b){return Math.hypot(a.x-b.x,a.z-b.z)}
+function toast(s){let el=document.getElementById("toast");el.textContent=s;el.style.opacity=1;toastTimer=2.7}
+function addXP(n){
+ xp+=n;
+ while(xp>=level*100){xp-=level*100;level++;maxHealth+=12;health=maxHealth;toast("LEVEL UP! Level "+level+"!")}
+}
+function skillCost(k){return (skills[k]+1)*2}
+function upgradeSkill(k){
+ let cost=skillCost(k);
+ if(resources.coins<cost){toast("You need "+cost+" coins.");return}
+ if(skills[k]>=5){toast("This skill is already at maximum.");return}
+ resources.coins-=cost;skills[k]++;
+ if(k==="combat")player.userData.damage=(player.userData.damage||0)+5;
+ if(k==="survival")maxHealth+=12;
+ if(k==="gathering")player.userData.gather=(player.userData.gather||0)+1;
+ if(k==="exploration")player.userData.speed=(player.userData.speed||0)+.7;
+ toast(k+" skill upgraded!");
+ openMenu("skills");
+}
+
+/* NPCs and settlers */
+function makeNPC(x,z,name,role){
+ const g=new THREE.Group();
+ makeMesh(new THREE.CapsuleGeometry(.36,.72,4,8),mat(role==="Guard"?0x526e85:0x846044),0,1.05,0,g);
+ makeMesh(new THREE.SphereGeometry(.3,14,10),skin,0,1.9,0,g);
+ makeMesh(new THREE.ConeGeometry(.4,.55,8),materials.gold,0,2.22,0,g);
+ g.position.set(x,heightAt(x,z),z);scene.add(g);
+ npcs.push({x,z,g,name,role,homeX:x,homeZ:z,phase:rand(0,8)});
+}
+makeNPC(-31,-20,"Mira","Herbalist");makeNPC(-42,-36,"Bram","Builder");
+makeNPC(-20,-39,"Orin","Scholar");makeNPC(-50,-15,"Sella","Hunter");
+function attractSettler(){
+ const people=[["Tarin","Farmer"],["Edda","Miner"],["Wren","Carpenter"],["Hale","Guard"],["Lysa","Merchant"]];
+ const item=people[settlers.length%people.length];
+ const x=villageCenter.x+rand(-20,20),z=villageCenter.z+rand(-20,20);
+ settlers.push(item[0]);makeNPC(x,z,item[0],item[1]);
+ toast(item[0]+" joined your settlement!");
+}
+
+/* Farms */
+function createFarm(){
+ let x=player.position.x+rand(-4,4),z=player.position.z+rand(-4,4);
+ const g=new THREE.Group();
+ makeMesh(new THREE.BoxGeometry(5,.4,5),soilMat,0,.2,0,g);
+ const rows=[];
+ for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+  const plant=makeMesh(new THREE.ConeGeometry(.22,.6,6),mat(0x668a43),i-1,.55,j-1,g);
+  rows.push(plant);
+ }
+ g.position.set(x,heightAt(x,z),z);scene.add(g);
+ farmPlots.push({x,z,g,rows,growth:0,ready:false});
+}
+function updateFarms(dt){
+ for(let f of farmPlots){
+  if(!f.ready){f.growth+=dt*.015;if(f.growth>=1){f.ready=true;for(let p of f.rows){p.scale.y=2.5;p.material=mat(0x8cad50)}}}
+ }
+}
+function harvestFarm(){
+ const f=farmPlots.find(f=>distance(player.position,f)<7&&f.ready);
+ if(!f){toast("No ripe farm plot nearby.");return}
+ f.ready=false;f.growth=0;resources.food+=8;resources.herbs+=2;
+ for(let p of f.rows){p.scale.y=1;p.material=mat(0x668a43)}
+ toast("Harvested 8 food and 2 herbs!");
+}
+
+/* Cave and dungeon */
+const caveGroup=new THREE.Group();scene.add(caveGroup);
+function makeCave(){
+ const floor=makeMesh(new THREE.PlaneGeometry(110,110),mat(0x343737),0,-4,0,caveGroup);floor.rotation.x=-Math.PI/2;
+ for(let i=0;i<12;i++){
+  let x=-50+i*9;
+  makeMesh(new THREE.BoxGeometry(8,13,5),mat(0x343536),x,2,-54,caveGroup);
+  makeMesh(new THREE.BoxGeometry(8,13,5),mat(0x343536),x,2,54,caveGroup);
+ }
+ for(let i=0;i<12;i++){
+  let z=-48+i*9;
+  makeMesh(new THREE.BoxGeometry(5,13,8),mat(0x343536),-54,2,z,caveGroup);
+  makeMesh(new THREE.BoxGeometry(5,13,8),mat(0x343536),54,2,z,caveGroup);
+ }
+ makeMesh(new THREE.BoxGeometry(110,5,110),mat(0x222629),0,9,0,caveGroup);
+ for(let i=0;i<45;i++){
+  let x=rand(-48,48),z=rand(-48,48);
+  makeMesh(new THREE.ConeGeometry(rand(.5,1.4),rand(2,5),6),mat(0x55534d),x,6,z,caveGroup);
+ }
+ for(let i=0;i<24;i++){
+  let x=rand(-43,43),z=rand(-43,43);
+  makeMesh(new THREE.OctahedronGeometry(rand(.8,1.8)),materials.crystal,x,-2,z,caveGroup);
+  let light=new THREE.PointLight(0x65d9e4,2,17);light.position.set(x,1,z);caveGroup.add(light);
+ }
+ // A deeper living cavern: mineral curtains, dripping roots, fungal shelves and shallow pools.
+ const caveRock=mat(0x414541,.98),wetRock=new THREE.MeshPhysicalMaterial({color:0x4d5d58,roughness:.23,metalness:.08,clearcoat:.8,clearcoatRoughness:.12});
+ const fungusStem=mat(0x8b8062,.9),fungusCap=new THREE.MeshStandardMaterial({color:0x9b5e83,roughness:.62,emissive:0x35152e,emissiveIntensity:.28});
+ const mossMat=new THREE.MeshStandardMaterial({color:0x397d5b,roughness:1,emissive:0x0c291c,emissiveIntensity:.25});
+ for(let i=0;i<95;i++){
+  const x=rand(-49,49),z=rand(-49,49),h=rand(1.5,6.5);
+  const stal=new THREE.Mesh(new THREE.ConeGeometry(rand(.45,1.25),h,7),caveRock);
+  stal.position.set(x, i%2? -4+h*.5 : 9-h*.5,z);
+  if(i%2===0)stal.rotation.x=Math.PI;stal.castShadow=true;stal.receiveShadow=true;caveGroup.add(stal);
+ }
+ const caveFungi=[];
+ for(let i=0;i<42;i++){
+  const x=rand(-46,46),z=rand(-46,46),h=rand(.45,1.6),r=rand(.35,.85);
+  const g=new THREE.Group();
+  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.09,.16,h,7),fungusStem);stem.position.y=h*.5;g.add(stem);
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(r,10,7),fungusCap);cap.scale.y=.42;cap.position.y=h;g.add(cap);
+  const glow=new THREE.PointLight(i%3===0?0xb67be2:0x6edbb8,.35,7);glow.position.y=h+.15;g.add(glow);
+  g.position.set(x,-4,z);caveGroup.add(g);caveFungi.push({g,glow,phase:rand(0,6)});
+ }
+ for(let i=0;i<18;i++){
+  const x=rand(-45,45),z=rand(-45,45),len=rand(3,9);
+  const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(x,8,z),new THREE.Vector3(x+rand(-2,2),5,z+rand(-2,2)),new THREE.Vector3(x+rand(-3,3),8-len,z+rand(-3,3))]);
+  const root=new THREE.Mesh(new THREE.TubeGeometry(curve,12,.12,6,false),barkMat);root.castShadow=true;caveGroup.add(root);
+ }
+ for(let i=0;i<7;i++){
+  const x=rand(-40,40),z=rand(-40,40);
+  const pool=new THREE.Mesh(new THREE.CircleGeometry(rand(2.2,4.8),32),wetRock);
+  pool.rotation.x=-Math.PI/2;pool.position.set(x,-3.88,z);caveGroup.add(pool);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(2.8,.12,8,32),mossMat);rim.rotation.x=Math.PI/2;rim.position.set(x,-3.82,z);rim.scale.setScalar(pool.geometry.parameters.radius/2.8);caveGroup.add(rim);
+ }
+ const sporeGeo=new THREE.BufferGeometry(),sporePos=new Float32Array(360*3);
+ for(let i=0;i<360;i++){sporePos[i*3]=rand(-48,48);sporePos[i*3+1]=rand(-3,7);sporePos[i*3+2]=rand(-48,48)}
+ sporeGeo.setAttribute("position",new THREE.BufferAttribute(sporePos,3));
+ const spores=new THREE.Points(sporeGeo,new THREE.PointsMaterial({color:0x9ee7c7,size:.11,transparent:true,opacity:.42,depthWrite:false}));
+ caveGroup.add(spores);caveGroup.userData.ecosystem={caveFungi,spores,sporePos};
+ // The Sunken Archive: a flooded underground sanctuary hidden beyond the fungal pools.
+ const sunken=new THREE.Group();sunken.position.set(-27,-3.9,-22);caveGroup.add(sunken);
+ const drownedStone=new THREE.MeshPhysicalMaterial({color:0x59645e,roughness:.27,metalness:.1,clearcoat:.9,clearcoatRoughness:.08});
+ const deepWater=new THREE.MeshPhysicalMaterial({color:0x1e7180,roughness:.08,metalness:.1,transparent:true,opacity:.58,clearcoat:1,side:THREE.DoubleSide});
+ const basin=new THREE.Mesh(new THREE.CylinderGeometry(17,18,1.2,40),drownedStone);basin.position.y=.25;basin.castShadow=true;sunken.add(basin);
+ const waterSurface=new THREE.Mesh(new THREE.CircleGeometry(16.4,64),deepWater);waterSurface.rotation.x=-Math.PI/2;waterSurface.position.y=1.05;sunken.add(waterSurface);
+ for(let i=0;i<10;i++){const a=i*Math.PI*2/10,x=Math.cos(a)*12,z=Math.sin(a)*12;const col=new THREE.Mesh(new THREE.CylinderGeometry(.65,.9,7,10),drownedStone);col.position.set(x,3.4,z);col.castShadow=true;col.receiveShadow=true;sunken.add(col);const cap=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,.5,10),rockMat);cap.position.set(x,7.2,z);sunken.add(cap);}
+ for(let i=0;i<4;i++){const arch=new THREE.Mesh(new THREE.TorusGeometry(8+i*.7,.25,10,48,Math.PI),drownedStone);arch.position.set(0,4+i*.7,0);arch.rotation.z=Math.PI;sunken.add(arch);}
+ const archiveCore=new THREE.Mesh(new THREE.OctahedronGeometry(2.1,1),new THREE.MeshPhysicalMaterial({color:0x76e8ed,roughness:.12,metalness:.25,emissive:0x126b79,emissiveIntensity:1.1}));archiveCore.position.set(0,3,0);sunken.add(archiveCore);
+ const archiveLight=new THREE.PointLight(0x5edbe8,7,36);archiveLight.position.set(0,5,0);sunken.add(archiveLight);
+ caveGroup.userData.sunkenArchive={core:archiveCore,light:archiveLight,claimed:false};
+ makeMesh(new THREE.BoxGeometry(9,2,6),mat(0x74512e),25,-2,-30,caveGroup);
+ makeMesh(new THREE.BoxGeometry(4,2.5,3),materials.gold,25,0,-30,caveGroup);
+ caveGroup.visible=false;
+}
+makeCave();
+
+/* A visible, glowing entrance to the Echoing Depths */
+const cavePortal=new THREE.Group();
+const portalStone=mat(0x514b43,.95),portalGlow=new THREE.MeshStandardMaterial({color:0x5bd7d5,emissive:0x167f8b,emissiveIntensity:2.1,roughness:.25});
+for(let side of [-1,1]){
+ const pillar=makeMesh(new THREE.CylinderGeometry(1.1,1.45,8,8),portalStone,105+side*5,heightAt(105,-125)+4,-125,cavePortal);
+ pillar.rotation.z=side*.08;
+}
+const lintel=makeMesh(new THREE.BoxGeometry(12,2,2.4),portalStone,105,heightAt(105,-125)+8,-125,cavePortal);
+const portalRing=makeMesh(new THREE.TorusGeometry(3.3,.22,12,48),portalGlow,105,heightAt(105,-125)+4,-126,cavePortal);
+portalRing.rotation.y=Math.PI/2;
+const portalCore=makeMesh(new THREE.CircleGeometry(3.05,48),new THREE.MeshBasicMaterial({color:0x287f91,transparent:true,opacity:.42,side:THREE.DoubleSide}),105,heightAt(105,-125)+4,-126.1,cavePortal);
+portalCore.rotation.y=Math.PI/2;
+cavePortal.position.y=0;scene.add(cavePortal);
+const portalLight=new THREE.PointLight(0x3acbd4,18,34);portalLight.position.set(105,heightAt(105,-125)+4,-129);scene.add(portalLight);
+
+const caveEnemies=[];
+function caveMonster(x,z){
+ const g=new THREE.Group();
+ makeMesh(new THREE.IcosahedronGeometry(1.1,1),mat(0x557b77),0,1,0,g);
+ makeMesh(new THREE.SphereGeometry(.35),materials.crystal,0,1.9,.3,g);
+ g.position.set(x,-4,z);caveGroup.add(g);
+ caveEnemies.push({x,z,g,hp:70,dead:false,speed:2.4,damage:10,aggro:false,attackWait:0});
+}
+caveMonster(-20,15);caveMonster(20,5);caveMonster(-10,-30);
+function enterCave(){
+ if(inCave)return;
+ caveReturn={x:player.position.x,z:player.position.z};
+ inCave=true;scene.fog.density=.006;scene.background.set(0x101b23);
+ ground.visible=false;river.visible=false;riverbank.visible=false;
+ for(let o of objects)o.mesh.visible=false;
+ for(let e of enemies)e.group.visible=false;
+ for(let n of npcs)n.g.visible=false;
+ for(let b of buildings)b.mesh.visible=false;
+ caveGroup.visible=true;cavePortal.visible=false;portalLight.visible=false;player.position.set(0,-4,35);
+ discoveries.add("Echoing Depths");toast("You enter the Echoing Depths.");
+}
+function leaveCave(){
+ if(!inCave)return;
+ inCave=false;scene.fog.density=.00062;scene.background.set(0x9bb9c3);
+ ground.visible=true;river.visible=true;riverbank.visible=true;
+ for(let o of objects)o.mesh.visible=o.alive;
+ for(let e of enemies)e.group.visible=!e.dead;
+ for(let n of npcs)n.g.visible=true;
+ for(let b of buildings)b.mesh.visible=true;
+ caveGroup.visible=false;cavePortal.visible=true;portalLight.visible=true;
+ player.position.set(caveReturn.x,heightAt(caveReturn.x,caveReturn.z),caveReturn.z);
+ toast("You return to the surface.");
+}
+
+/* Creatures and bosses */
+function makeEnemy(x,z,boss=false,type="Wildling"){
+ const g=new THREE.Group(),color=boss?0x493a66:type==="Wolf"?0x77766b:0x9c5c45;
+ makeMesh(new THREE.IcosahedronGeometry(boss?2.1:.8,1),mat(color),0,boss?2.5:1,0,g);
+ makeMesh(new THREE.SphereGeometry(boss?.8:.35,12,10),mat(boss?0x8974a6:0xc9a47c),0,boss?4:1.8,.25,g);
+ for(let s of [-1,1])makeMesh(new THREE.SphereGeometry(boss?.13:.07),mat(0xffd879),s*(boss?.4:.19),boss?4:1.9,.55,g);
+ if(boss)for(let s of [-1,1]){
+  let horn=makeMesh(new THREE.ConeGeometry(.35,2,6),mat(0xaaa0a0),s*1.4,4,0,g);horn.rotation.z=s*-.55;
+ }
+ g.position.set(x,heightAt(x,z),z);scene.add(g);
+ enemies.push({x,z,g,hp:boss?700:55,maxHp:boss?700:55,boss,type,dead:false,aggro:false,speed:boss?2.4:2.7,damage:boss?22:8,attackWait:0,phase:0});
+}
+for(let i=0;i<55;i++)makeEnemy(rand(-480,480),rand(-480,480),false,Math.random()<.5?"Wolf":"Wildling");
+makeEnemy(290,230,true,"Crownspine Titan");
+makeEnemy(-350,300,true,"Frostfang Colossus");
+makeEnemy(430,-320,true,"The Hollow King");
+
+function attack(){
+ if(attackCooldown>0)return;
+ attackCooldown=.42;
+ const list=inCave?caveEnemies:enemies;
+ let target=null,best=6;
+ for(let e of list){if(e.dead)continue;let d=Math.hypot(player.position.x-e.x,player.position.z-e.z);if(d<best){best=d;target=e}}
+ if(!target){toast("Your weapon cuts through the air.");return}
+ let damage=15+level*2+(player.userData.damage||0)+(inventory.ironSword?18:0)+skills.combat*5;
+ target.hp-=damage;target.aggro=true;
+ if(target.hp<=0){
+  target.dead=true;target.g.visible=false;kills++;addXP(target.boss?450:35);
+  resources.coins+=target.boss?80:3;resources.meat+=target.boss?5:1;
+  if(target.boss){
+   discoveries.add(target.type);toast(target.type+" defeated!");
+   if(target.type==="Crownspine Titan")resources.crystal+=6;
+   if(target.type==="Frostfang Colossus")resources.ore+=12;
+   if(target.type==="The Hollow King")resources.crystal+=15;
+   questStage=Math.max(questStage,5);
+  }else toast("Creature defeated! +3 coins");
+ }
+}
+function ability(){
+ if(abilityCooldown>0){toast("Aether is recharging.");return}
+ if(resources.crystal<1){toast("You need an Aether crystal.");return}
+ resources.crystal--;abilityCooldown=8;
+ let burst=new THREE.Mesh(new THREE.SphereGeometry(1,24,18),new THREE.MeshBasicMaterial({color:0x72e8ff,transparent:true,opacity:.55,wireframe:true}));
+ burst.position.copy(player.position);burst.position.y+=1;scene.add(burst);
+ let scale=1;const anim=()=>{scale+=.3;burst.scale.setScalar(scale);burst.material.opacity-=.035;if(burst.material.opacity<=0)scene.remove(burst);else requestAnimationFrame(anim)};anim();
+ for(let e of (inCave?caveEnemies:enemies)){
+  if(!e.dead&&Math.hypot(player.position.x-e.x,player.position.z-e.z)<14){
+   e.hp-=100;e.aggro=true;if(e.hp<=0){e.dead=true;e.g.visible=false;kills++;addXP(50)}
+  }
+ }
+ toast("Aether explosion!");
+}
+function updateEnemies(dt){
+ const list=inCave?caveEnemies:enemies;
+ for(let e of list){
+  if(e.dead)continue;
+  let dx=player.position.x-e.x,dz=player.position.z-e.z,d=Math.hypot(dx,dz);
+  if(d<(e.boss?48:25))e.aggro=true;
+  if(e.aggro&&d>2.8){e.x+=dx/(d||1)*e.speed*dt;e.z+=dz/(d||1)*e.speed*dt;e.g.rotation.y=Math.atan2(dx,dz)}
+  e.g.position.set(e.x,inCave?-4:heightAt(e.x,e.z),e.z);
+  e.attackWait=Math.max(0,e.attackWait-dt);
+  if(e.boss&&d<19&&e.attackWait<=0){
+   e.attackWait=4;
+   const ring=new THREE.Mesh(new THREE.TorusGeometry(1,.18,8,36),new THREE.MeshBasicMaterial({color:0xffa05a,transparent:true,opacity:.8}));
+   ring.rotation.x=Math.PI/2;ring.position.set(e.x,heightAt(e.x,e.z)+.3,e.z);scene.add(ring);
+   let age=0;const grow=()=>{age+=.08;ring.scale.setScalar(1+age*2);ring.material.opacity=Math.max(0,1-age);if(age<1)requestAnimationFrame(grow);else scene.remove(ring)};grow();
+   if(d<10&&invulnerable<=0){health-=keys.r?Math.ceil(e.damage*.55):e.damage;invulnerable=1.3;toast(keys.r?"Your guard softens the shockwave!":"The guardian's shockwave hits!")}
+  }else if(d<3.3&&e.attackWait<=0){
+   if(invulnerable<=0){health-=keys.r?Math.ceil(e.damage*.28):e.damage;invulnerable=1;toast(keys.r?"You brace behind your guard!":"You have been wounded!")}
+   e.attackWait=1.5;
+  }
+ }
+}
+function updateCaveEnemies(dt){
+ for(let e of caveEnemies){
+  if(e.dead)continue;
+  let dx=player.position.x-e.x,dz=player.position.z-e.z,d=Math.hypot(dx,dz);
+  if(d<22)e.aggro=true;
+  if(e.aggro&&d>2.5){e.x+=dx/(d||1)*e.speed*dt;e.z+=dz/(d||1)*e.speed*dt}
+  e.g.position.set(e.x,-4,e.z);
+  e.attackWait=Math.max(0,e.attackWait-dt);
+  if(d<3&&e.attackWait<=0){if(invulnerable<=0){health-=e.damage;invulnerable=1}e.attackWait=1.5}
+ }
+}
+
+/* Gathering, crafting, building, cooking */
+function gather(){
+ if(inCave){toast("Search the cave for its treasure chamber.");return}
+ let best=null,distanceLimit=7;
+ for(let o of objects){if(!o.alive)continue;let d=Math.hypot(player.position.x-o.x,player.position.z-o.z);if(d<distanceLimit){distanceLimit=d;best=o}}
+ if(!best){toast("Move closer to a resource.");return}
+ let bonus=1+(player.userData.gather||0)+skills.gathering;
+ if(best.type==="tree"){resources.wood+=3*bonus;resources.fiber+=1;toast("Gathered wood and fiber.")}
+ if(best.type==="rock"){resources.stone+=2*bonus;toast("Gathered stone.")}
+ if(best.type==="ore"){resources.ore+=2*bonus;toast("Mined ore.")}
+ if(best.type==="herbs"){resources.herbs+=2*bonus;toast("Gathered herbs.")}
+ if(best.type==="crystal"){resources.crystal+=1;toast("Aether crystal collected!");discoveries.add("Aether Crystal")}
+ best.alive=false;best.mesh.visible=false;addXP(7);
+ if(questStage===0&&resources.wood>=5&&resources.stone>=3){questStage=1;toast("Materials gathered! Build a camp.")}
+}
+function build(type){
+ if(inCave){toast("You cannot build underground.");return}
+ const costs={
+  Camp:{wood:5,stone:3},Hut:{wood:12,stone:5},Garden:{wood:4,fiber:4},
+  Workshop:{wood:15,stone:10,crystal:2},Watchtower:{wood:20,stone:15,ore:5},
+  Farm:{wood:8,stone:3,fiber:5},Palisade:{wood:10,stone:2}
+ };
+ const cost=costs[type];
+ if(!cost){return}
+ if(Object.entries(cost).some(([k,v])=>resources[k]<v)){toast("Not enough materials.");return}
+ for(let [k,v] of Object.entries(cost))resources[k]-=v;
+ const x=player.position.x+rand(-4,4),z=player.position.z+rand(-4,4);
+ if(["Camp","Hut","Workshop"].includes(type)){
+  makeHouse(x,z,type);
+  if(type==="Camp"&&questStage===1)questStage=2;
+  if(type==="Hut"||type==="Camp")attractSettler();
+ }else if(type==="Farm"){
+  createFarm();
+ }else{
+  const g=new THREE.Group();
+  if(type==="Garden"){
+   makeMesh(new THREE.BoxGeometry(5,.5,4),soilMat,0,.3,0,g);
+   for(let i=0;i<8;i++)makeMesh(new THREE.SphereGeometry(.3),mat(0x8dbb57),rand(-2,2),.9,rand(-1.5,1.5),g);
+  }else if(type==="Watchtower"){
+   makeMesh(new THREE.CylinderGeometry(.9,.8,9,8),barkMat,0,4.5,0,g);
+   makeMesh(new THREE.ConeGeometry(2,2,8),materials.wood,0,10,0,g);
+   makeMesh(new THREE.CylinderGeometry(2,2,.4,8),materials.wood,0,7,0,g);
+  }else{
+   for(let s of [-1,1]){
+    let post=makeMesh(new THREE.BoxGeometry(.3,1.7,.3),barkMat,s*2,.85,0,g);
+   }
+   makeMesh(new THREE.BoxGeometry(5,1.2,.25),barkMat,0,.7,0,g);
+  }
+  g.position.set(x,heightAt(x,z),z);scene.add(g);buildings.push({x,z,type,mesh:g});
+ }
+ toast(type+" constructed!");
+}
+function craft(type){
+ if(type==="tonic"&&resources.herbs>=2&&resources.fiber>=1){
+  resources.herbs-=2;resources.fiber--;inventory.healingTonic++;toast("Healing tonic crafted!");
+ }else if(type==="sword"&&resources.wood>=8&&resources.stone>=5){
+  resources.wood-=8;resources.stone-=5;inventory.ironSword=1;player.userData.damage=(player.userData.damage||0)+12;toast("Reinforced sword crafted!");
+ }else if(type==="armor"&&resources.ore>=8){
+  if(resources.ore<8){toast("You need 8 ore.");return}
+  resources.ore-=8;inventory.ironArmor=1;player.userData.armor=1;addArmor();toast("Iron armor equipped!");
+ }else if(type==="charm"&&resources.crystal>=3&&resources.herbs>=5){
+  resources.crystal-=3;resources.herbs-=5;inventory.crystalCharm=1;maxHealth+=30;health+=30;toast("Aether charm crafted!");
+ }else if(type==="pick"&&resources.wood>=5&&resources.ore>=3){
+  resources.wood-=5;resources.ore-=3;discoveries.add("Climbing Pick");toast("Climbing pick crafted!");
+ }else if(type==="cook"&&resources.meat>=2&&resources.herbs>=1){
+  resources.meat-=2;resources.herbs--;resources.food+=3;toast("Cooked 3 hearty meals!");
+ }else toast("You don't have enough materials.");
+}
+function eat(){
+ if(resources.food<1){toast("You have no food.");return}
+ resources.food--;health=Math.min(maxHealth,health+25);stamina=Math.min(100,stamina+35);toast("You eat a meal. Health and stamina restored.");
+}
+
+/* Merchants and NPC interaction */
+function nearestNPC(){return npcs.find(n=>Math.hypot(player.position.x-n.x,player.position.z-n.z)<6)}
+function interact(){
+ if(inCave){
+  if(Math.hypot(player.position.x+27,player.position.z+22)<13){
+   const archive=caveGroup.userData.sunkenArchive;
+   if(archive&&!archive.claimed){archive.claimed=true;discoveries.add("Sunken Archive");resources.crystal+=10;resources.ore+=8;resources.coins+=90;addXP(420);archive.core.material.emissiveIntensity=2.2;archive.light.intensity=14;toast("The Sunken Archive awakens! +10 crystal, +8 ore, +90 coins, +420 XP.");}
+   else toast("The Sunken Archive has already surrendered its secrets.");
+   return;
+  }
+  if(Math.hypot(player.position.x-25,player.position.z+30)<9){
+   if(!discoveries.has("Forgotten Treasure")){
+    resources.crystal+=8;resources.ore+=10;resources.coins+=50;
+    discoveries.add("Forgotten Treasure");addXP(180);toast("Ancient treasure discovered!");
+   }else toast("The chest is empty.");
+   return;
+  }
+  if(Math.hypot(player.position.x,player.position.z-35)<9){leaveCave();return}
+  toast("Explore deeper into the cave.");return;
+ }
+ if(activeTrailEvent&&Math.hypot(player.position.x-activeTrailEvent.x,player.position.z-activeTrailEvent.z)<8){resolveTrailEvent();return}
+ if(interactLivingRoad())return;
+ if(interactFrontier())return;
+ if(interactFrontierAge())return;
+ if(interactFrontierPolity())return;
+ if(interactAdventure())return;
+ if(interactHiddenCaves())return;
+ if(Math.hypot(player.position.x-105,player.position.z+125)<13){enterCave();return}
+ const nearbyFarm=farmPlots.find(f=>distance(player.position,f)<8);
+ if(nearbyFarm){harvestFarm();return}
+ const wild=wildlife.filter(a=>!inCave&&Math.hypot(player.position.x-a.x,player.position.z-a.z)<5).sort((a,b)=>Math.hypot(player.position.x-a.x,player.position.z-a.z)-Math.hypot(player.position.x-b.x,player.position.z-b.z))[0];
+ if(wild){
+  if(resources.herbs>0||resources.food>0){
+   if(resources.herbs>0)resources.herbs--;else resources.food--;
+   wild.fear=0;wild.state="graze";wild.stateTime=18;
+   wild.heading=Math.atan2(player.position.x-wild.x,player.position.z-wild.z);
+   toast("You gently feed the "+wild.type+". It lingers nearby.");
+  }else toast("This animal is wary. Bring herbs or food to earn its trust.");
+  return;
+ }
+ const n=nearestNPC();
+ if(n){
+  discoveries.add(n.role);
+  if(n.role==="Merchant"){
+   openCustom("Lysa's Trading Stall",`<p>Welcome, traveller. What do you need?</p><button onclick="trade('buy')">Buy supplies — 10 coins</button><button onclick="trade('sell')">Sell 5 wood — earn 8 coins</button>`);
+   return;
+  }
+  if(n.role==="Builder"){
+   openCustom(n.name+" — Builder",`<p>"A strong settlement needs homes, farms, workshops and walls."</p><p>Use the Build menu to construct your village. New homes can attract settlers.</p><button onclick="openMenu('build')">Open construction</button>`);
+   return;
+  }
+  openCustom(n.name+" — "+n.role,`<p>"The old places are waking," ${n.name} says. "The wild is changing. Our settlement needs brave people."</p><p>${n.role==="Herbalist"?"Collect herbs in the marsh and bring them to the village.":n.role==="Hunter"?"The mountain guardians are dangerous. Prepare before challenging them.":"The Echoing Depths hold forgotten treasure."}</p>`);
+  if(questStage===2){questStage=3;toast("The villagers welcome you!")}
+  return;
+ }
+ if(Math.hypot(player.position.x-villageCenter.x,player.position.z-villageCenter.z)<17){
+  openCustom("Your Settlement",`<p><b>Population:</b> ${4+settlers.length}</p><p><b>Buildings:</b> ${buildings.length}</p><p><b>Farms:</b> ${farmPlots.length}</p><p>Construct more homes to attract settlers. Assignments and village defenses are available through the settlement menu.</p><button onclick="openMenu('build')">Construction</button>`);
+  return;
+ }
+ gather();
+}
+function trade(mode){
+ if(mode==="buy"&&resources.coins>=10){resources.coins-=10;resources.food+=5;resources.herbs+=2;toast("Bought food and herbs.");}
+ else if(mode==="sell"&&resources.wood>=5){resources.wood-=5;resources.coins+=8;toast("Sold wood for 8 coins.");}
+ else toast("You cannot afford that trade.");
+ openMenu("inventory");
+}
+
+/* Skills, inventory and menus */
+function openCustom(title,html){
+ modalOpen=true;document.getElementById("modal").style.display="flex";
+ document.getElementById("modalcontent").innerHTML=(title?`<h2>${title}</h2>`:"")+html;
+}
+function closeMenu(){modalOpen=false;document.getElementById("modal").style.display="none"}
+document.getElementById("modal").addEventListener("click",e=>{if(e.target.id==="modal")closeMenu()});
+function openMenu(which){
+ let html="";
+ if(which==="inventory"){
+  html="<h2>Inventory & Equipment</h2><p><b>Weapons:</b> Wooden sword "+(inventory.woodenSword?"✓":"—")+" · Reinforced sword "+(inventory.ironSword?"✓":"—")+"</p><p><b>Armor:</b> "+(inventory.ironArmor?"Iron armor equipped":"Traveler's clothing")+"</p><p><b>Charms:</b> "+(inventory.crystalCharm?"Aether charm":"None")+"</p><hr>"+Object.entries(resources).map(([k,v])=>`<p>${k}: <b>${v}</b></p>`).join("")+`<button onclick="eat()">Eat food</button><button onclick="useTonic()">Drink healing tonic</button>`;
+ }
+ if(which==="craft")html=`<h2>Crafting & Forging</h2>
+ <p>Healing tonic · 2 herbs + 1 fiber</p><button onclick="craft('tonic')">Craft tonic</button>
+ <p>Reinforced sword · 8 wood + 5 stone</p><button onclick="craft('sword')">Forge sword</button>
+ <p>Iron armor · 8 ore</p><button onclick="craft('armor')">Forge armor</button>
+ <p>Aether charm · 3 crystals + 5 herbs</p><button onclick="craft('charm')">Craft charm</button>
+ <p>Climbing pick · 5 wood + 3 ore</p><button onclick="craft('pick')">Craft pick</button>
+ <p>Hearty meals · 2 meat + 1 herb</p><button onclick="craft('cook')">Cook meals</button>`;
+ if(which==="build")html=`<h2>Settlement Construction</h2>
+ <p>Camp · 5 wood + 3 stone</p><button onclick="build('Camp')">Build Camp</button>
+ <p>Hut · 12 wood + 5 stone</p><button onclick="build('Hut')">Build Hut</button>
+ <p>Garden · 4 wood + 4 fiber</p><button onclick="build('Garden')">Build Garden</button>
+ <p>Workshop · 15 wood + 10 stone + 2 crystal</p><button onclick="build('Workshop')">Build Workshop</button>
+ <p>Watchtower · 20 wood + 15 stone + 5 ore</p><button onclick="build('Watchtower')">Build Watchtower</button>
+ <p>Farm · 8 wood + 3 stone + 5 fiber</p><button onclick="build('Farm')">Build Farm</button>
+ <p>Palisade · 10 wood + 2 stone</p><button onclick="build('Palisade')">Build Palisade</button>
+ <p class="small">Buildings are placed near your character. Farms mature over time.</p>`;
+ if(which==="skills")html=`<h2>Adventurer Skill Tree</h2><p>Spend coins to improve your abilities. Each upgrade costs ${"2, 4, 6, 8 or 10"} coins.</p>
+ ${Object.entries(skills).map(([k,v])=>`<p><b>${k[0].toUpperCase()+k.slice(1)}</b> · Rank ${v}/5</p><button onclick="upgradeSkill('${k}')" ${v>=5?"disabled":""}>Upgrade · ${skillCost(k)} coins</button>`).join("")}
+ <p>Combat increases damage. Survival increases maximum health. Gathering improves resource yields. Exploration increases movement speed.</p>`;
+ if(which==="journal")html=`<h2>Adventurer's Chronicle</h2><p>Day ${day} · Level ${level}</p><p>Population: ${4+settlers.length}</p><p>Buildings: ${buildings.length} · Farms: ${farmPlots.length}</p><p>Creatures defeated: ${kills}</p><p>Discoveries: ${[...discoveries].join(", ")||"None yet"}</p><p>Guardians defeated: ${enemies.filter(e=>e.boss&&e.dead).map(e=>e.type).join(", ")||"None"}</p>`;
+ if(which==="map")html=`<h2>World Map</h2><p>Current region: ${regionAt(player.position.x,player.position.z)}</p><p>Village: southwest of your starting point.</p><p>Echoing Depths: around the northeastern marsh.</p><p>Crownspine Mountains: eastern highlands.</p><p>Frostfang Ridge: western mountains.</p><p>Whispering Glade: northeastern forest.</p>`;
+ openCustom("",html);
+}
+function useTonic(){
+ if(inventory.healingTonic>0){inventory.healingTonic--;health=Math.min(maxHealth,health+55);toast("Healing tonic used.");openMenu("inventory")}
+ else toast("No healing tonics.");
+}
+window.openMenu=openMenu;window.closeMenu=closeMenu;window.build=build;window.craft=craft;
+window.upgradeSkill=upgradeSkill;window.eat=eat;window.useTonic=useTonic;window.trade=trade;
+window.attack=attack;window.interact=interact;window.ability=ability;
+
+/* Save and load */
+function saveGame(){
+ const data={
+  x:player.position.x,z:player.position.z,resources,inventory,skills,
+  level,xp,kills,health,maxHealth,stamina,questStage,day,
+  discoveries:[...discoveries],settlers,defeated:enemies.map(e=>e.dead),
+  frontierTerritories:frontierTerritories.map(t=>({owner:t.owner,influence:t.influence})),
+  factionRelations,frontierSettlements:frontierSettlements.map(s=>({pop:s.pop,food:s.food,level:s.level,owner:s.owner})),
+  buildings:buildings.map(b=>({type:b.type,x:b.x,z:b.z}))
+ };
+ localStorage.setItem("aetherfall-living-realms",JSON.stringify(data));
+ toast("Adventure saved.");
+}
+function loadGame(){
+ try{
+  const raw=localStorage.getItem("aetherfall-living-realms");if(!raw)return;
+  const d=JSON.parse(raw);
+  player.position.set(d.x,heightAt(d.x,d.z),d.z);
+  Object.assign(resources,d.resources||{});Object.assign(inventory,d.inventory||{});
+  Object.assign(skills,d.skills||{});
+  level=d.level||1;xp=d.xp||0;kills=d.kills||0;health=d.health||100;maxHealth=d.maxHealth||100;
+  stamina=d.stamina||100;questStage=d.questStage||0;day=d.day||1;
+  discoveries=new Set(d.discoveries||[]);settlers=d.settlers||[];
+  worldrootState.opened=discoveries.has('The Worldroot Gate');
+  (d.frontierTerritories||[]).forEach((v,i)=>{if(frontierTerritories[i]){frontierTerritories[i].owner=v.owner;Object.assign(frontierTerritories[i].influence,v.influence||{});}});
+  Object.assign(factionRelations,d.factionRelations||{});
+  (d.frontierSettlements||[]).forEach((v,i)=>{if(frontierSettlements[i]){Object.assign(frontierSettlements[i],v);}});
+  frontierSettlements.forEach(s=>{const count=s.level===3?10:s.level===2?5:Math.max(1,Math.floor(s.pop/2));for(let n=0;n<count;n++)growSettlementVisual(s);});
+  if(inventory.ironArmor){player.userData.armor=1;addArmor()}
+  (d.defeated||[]).forEach((dead,i)=>{if(dead&&enemies[i]){enemies[i].dead=true;enemies[i].g.visible=false}});
+  for(let b of d.buildings||[]){
+   if(["Hut","Workshop","Camp"].includes(b.type))makeHouse(b.x,b.z,b.type);
+   else if(b.type==="Farm")createFarm();
+   else{
+    const g=new THREE.Group();makeMesh(new THREE.BoxGeometry(3,.5,3),materials.wood,0,.3,0,g);
+    g.position.set(b.x,heightAt(b.x,b.z),b.z);scene.add(g);buildings.push({...b,mesh:g});
+   }
+  }
+  toast("Saved adventure restored.");
+ }catch(e){console.warn("Save could not be loaded",e)}
+}
+
+/* Movement, jumping and climbing */
+const keys={};
+addEventListener("keydown",e=>{
+ const k=e.key.toLowerCase();
+ if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(e.key))e.preventDefault();
+ if(!keys[k]){
+  if(k==="e")interact();if(k==="f")ability();if(k==="i")openMenu("inventory");
+  if(k==="q"&&!modalOpen&&dodgeCooldown<=0){
+   let fx=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),sx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
+   if(!fx&&!sx){fx=Math.sin(yaw+Math.PI);sx=-Math.cos(yaw+Math.PI)}
+   const l=Math.hypot(fx,sx)||1;dodgeX=fx/l;dodgeZ=sx/l;dodgeTime=.24;dodgeCooldown=1.15;invulnerable=Math.max(invulnerable,.32);toast("Quickstep!");
+  }
+  if(k==="b")openMenu("build");if(k==="j")openMenu("journal");
+  if(k==="l")openFrontierCouncil();
+  if(k==="h")openAdventureJournal();
+  if(k==="k")openMenu("skills");if(k==="m")openMenu("map");
+  if(k==="c"){climbing=!climbing;toast(climbing?"Climbing mode enabled.":"Climbing mode disabled.")}
+  if(k==="escape"&&modalOpen)closeMenu();
+ }
+ keys[k]=true;
+});
+addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+function move(dt){
+ if(dodgeTime>0){dodgeTime=Math.max(0,dodgeTime-dt);player.position.x+=dodgeX*19*dt;player.position.z+=dodgeZ*19*dt;}
+ let f=0,s=0;
+ if(keys.w||keys.arrowup)f=1;if(keys.s||keys.arrowdown)f=-1;
+ if(keys.a||keys.arrowleft)s=-1;if(keys.d||keys.arrowright)s=1;
+ const len=Math.hypot(f,s);
+ if(len){
+  f/=len;s/=len;
+  const sprint=keys.shift&&stamina>0;
+  setAvatarMotion(true,sprint);
+  const speed=(sprint?13:7)+(player.userData.speed||0)+skills.exploration*.4;
+  if(sprint)stamina=Math.max(0,stamina-dt*24);else stamina=Math.min(100,stamina+dt*14);
+  const angle=yaw+Math.PI;
+  const dx=Math.sin(angle)*f-Math.cos(angle)*s;
+  const dz=Math.cos(angle)*f+Math.sin(angle)*s;
+  player.position.x+=dx*speed*dt;player.position.z+=dz*speed*dt;
+  if(!inCave){const moved=speed*dt;travelDistance+=moved;travelSinceEncounter+=moved;}
+  player.rotation.y=Math.atan2(dx,dz);
+  walkTime+=dt*10;
+  limbs[0].rotation.x=Math.sin(walkTime)*.65;limbs[2].rotation.x=-Math.sin(walkTime)*.65;
+  limbs[1].rotation.x=-Math.sin(walkTime)*.65;limbs[3].rotation.x=Math.sin(walkTime)*.65;
+ }else{
+  stamina=Math.min(100,stamina+dt*17);
+  for(let l of limbs)l.rotation.x=THREE.MathUtils.damp(l.rotation.x,0,8,dt);
+ }
+ player.position.x=THREE.MathUtils.clamp(player.position.x,-WORLD/2+5,WORLD/2-5);
+ player.position.z=THREE.MathUtils.clamp(player.position.z,-WORLD/2+5,WORLD/2-5);
+ if(inCave){
+  player.position.x=THREE.MathUtils.clamp(player.position.x,-48,48);
+  player.position.z=THREE.MathUtils.clamp(player.position.z,-48,48);
+  if(keys[" "]&&onGround){velocityY=7;onGround=false}
+  velocityY-=20*dt;player.position.y+=velocityY*dt;
+  if(player.position.y<=-4){player.position.y=-4;velocityY=0;onGround=true}
+ }else{
+  const terrain=heightAt(player.position.x,player.position.z);
+  if(climbing&&stamina>0){
+   player.position.y=THREE.MathUtils.damp(player.position.y,terrain,4,dt);
+   stamina=Math.max(0,stamina-dt*12);onGround=true;velocityY=0;
+  }else{
+   if(keys[" "]&&onGround){velocityY=9;onGround=false}
+   velocityY-=23*dt;player.position.y+=velocityY*dt;
+   if(player.position.y<=terrain){player.position.y=terrain;velocityY=0;onGround=true}
+  }
+ }
+}
+function updateCamera(){
+ const target=new THREE.Vector3(player.position.x,player.position.y+2.1,player.position.z);
+ const offset=new THREE.Vector3(Math.sin(yaw)*cameraDistance,2+pitch*5,Math.cos(yaw)*cameraDistance);
+ const desired=target.clone().add(offset);
+ camera.position.lerp(desired,.14);
+ if(!inCave){
+  const groundY=heightAt(camera.position.x,camera.position.z)+1.1;
+  if(camera.position.y<groundY)camera.position.y=groundY;
+ }
+ camera.lookAt(target);
+}
+
+
+/* =========================================================
+   LIVING ECOSYSTEM
+   Grazing herds, curious foxes, shy rabbits, wild boars and
+   flocks of birds. Creatures wander, rest, drink and flee.
+   ========================================================= */
+const wildlife=[];
+const birds=[];
+const animalMaterials={
+ deer:mat(0x98704a,.96),deerLight:mat(0xc49a6b,.96),
+ fox:mat(0xb85e2d,.94),foxCream:mat(0xe4d0ad,.96),
+ rabbit:mat(0x8d8174,.98),rabbitLight:mat(0xd2c6b5,.98),
+ boar:mat(0x514238,.98),hoof:mat(0x30251e,.9),
+ eye:mat(0x17130f,.28),antler:mat(0x9a8668,.9),
+ bird:mat(0x333b3c,.85),wing:mat(0x59666a,.9)
+};
+function makeWildAnimal(type,x,z){
+ const g=new THREE.Group(),parts=[],legs=[];
+ const bodyMat=animalMaterials[type],lightMat=type==="deer"?animalMaterials.deerLight:type==="fox"?animalMaterials.foxCream:type==="rabbit"?animalMaterials.rabbitLight:animalMaterials.boar;
+ const bodyScale=type==="deer"?[.48,.58,.95]:type==="fox"?[.38,.38,.7]:type==="rabbit"?[.3,.3,.46]:[.58,.55,.85];
+ const body=makeMesh(new THREE.SphereGeometry(1,18,14),bodyMat,0,type==="deer"?1.2:.72,0,g);
+ body.scale.set(...bodyScale);
+ const shoulderY=type==="deer"?1.55:.9;
+ const neck=makeMesh(new THREE.CylinderGeometry(type==="deer"?.18:.15,type==="deer"?.28:.2,type==="deer"?.72:.36,12),bodyMat,0,shoulderY,.48,g);
+ neck.rotation.x=type==="deer"?-.38:-.28;
+ const head=makeMesh(new THREE.SphereGeometry(type==="deer"?.27:.22,16,12),bodyMat,0,shoulderY+.35,.72,g);
+ head.scale.set(1,.88,1.18);
+ makeMesh(new THREE.SphereGeometry(.09,12,8),lightMat,0,shoulderY+.25,.91,g);
+ for(const side of [-1,1]){
+  makeMesh(new THREE.SphereGeometry(.045,10,8),animalMaterials.eye,side*.19,shoulderY+.39,.89,g);
+  if(type==="deer"){
+   const ear=makeMesh(new THREE.ConeGeometry(.095,.35,8),lightMat,side*.22,shoulderY+.55,.55,g);ear.rotation.z=side*.65;
+   const antler=makeMesh(new THREE.CylinderGeometry(.025,.065,.62,7),animalMaterials.antler,side*.16,shoulderY+.78,.66,g);antler.rotation.z=side*-.24;
+   for(let k=0;k<2;k++){const tine=makeMesh(new THREE.CylinderGeometry(.012,.035,.28,6),animalMaterials.antler,side*(.22+k*.08),shoulderY+1.02+k*.12,.66,g);tine.rotation.z=side*-.7;}
+  }else if(type==="rabbit"){
+   const ear=makeMesh(new THREE.CapsuleGeometry(.065,.32,4,8),lightMat,side*.13,shoulderY+.62,.68,g);ear.rotation.z=side*.18;
+  }else if(type==="fox"){
+   const ear=makeMesh(new THREE.ConeGeometry(.09,.25,7),bodyMat,side*.15,shoulderY+.53,.65,g);ear.rotation.z=side*-.18;
+  }
+ }
+ if(type==="boar"){
+  const tusk=mat(0xe1d7bd,.55);
+  for(const side of [-1,1]){const t=makeMesh(new THREE.ConeGeometry(.07,.23,8),tusk,side*.19,.98,.93,g);t.rotation.x=-.3;}
+ }
+ const tail=makeMesh(type==="deer"?new THREE.ConeGeometry(.11,.38,8):new THREE.CapsuleGeometry(.09,.38,4,8),type==="fox"?lightMat:bodyMat,0,type==="deer"?1.18:.77,-.82,g);
+ tail.rotation.x=Math.PI/2.8;
+ const legX=type==="deer"?.29:.24,legZ=type==="deer"?.58:.42,legLen=type==="deer"?.76:.48;
+ for(const sx of [-1,1])for(const sz of [-1,1]){
+  const leg=makeMesh(new THREE.CapsuleGeometry(type==="deer"?.075:.085,legLen,4,8),bodyMat,sx*legX,legLen*.45,sz*legZ,g);
+  const hoof=makeMesh(new THREE.CylinderGeometry(.075,.085,.13,7),animalMaterials.hoof,sx*legX,.08,sz*legZ,g);
+  legs.push(leg);
+ }
+ g.position.set(x,heightAt(x,z),z);scene.add(g);
+ const animal={type,g,x,z,homeX:x,homeZ:z,heading:rand(0,Math.PI*2),speed:type==="rabbit"?3.2:type==="deer"?2.4:type==="fox"?2.8:1.7,
+  phase:rand(0,Math.PI*2),state:"wander",stateTime:rand(2,7),fear:0,legs,tail,head,drinkSpot:null};
+ wildlife.push(animal);
+ return animal;
+}
+function spawnWildlife(){
+ const types=["deer","fox","rabbit","boar"];
+ for(let i=0;i<34;i++){
+  const type=types[i%types.length];
+  let x,z;
+  do{x=rand(-465,465);z=rand(-465,465)}while(Math.hypot(x,z)<75);
+  makeWildAnimal(type,x,z);
+ }
+ // A handful of additional deer gather around the outer river bends.
+ for(const [x,z] of [[-225,-155],[-238,-170],[-210,-178],[205,-240],[218,-255]])makeWildAnimal("deer",x,z);
+}
+spawnWildlife();
+
+// Textured, rigged animal assets replace selected hand-built placeholders when available.
+// Fox.glb is a CC0 glTF sample; Horse.glb is from the Three.js example asset collection.
+const wildlifeMixers=[];
+const wildlifeAssetLoader=new GLTFLoader();
+function attachWildlifeAsset(url,types,targetHeight,animationPreference){
+ wildlifeAssetLoader.load(url,gltf=>{
+  for(const animal of wildlife.filter(a=>types.includes(a.type))){
+   const model=cloneSkinnedModel(gltf.scene);
+   const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+   const scale=targetHeight/Math.max(.001,size.y);
+   const wrapper=new THREE.Group();
+   model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
+   model.scale.setScalar(scale);
+   model.traverse(o=>{
+    if(o.isMesh){o.castShadow=true;o.receiveShadow=true;
+     const mats=Array.isArray(o.material)?o.material:[o.material];
+     for(const material of mats){if(material){material.roughness=Math.max(.72,material.roughness??.8);material.metalness=Math.min(.08,material.metalness??0);}}
+   }});
+   wrapper.add(model);
+   // Hide the primitive anatomy but keep its root and movement state intact.
+   for(const child of [...animal.g.children])child.visible=false;
+   animal.g.add(wrapper);
+   animal.assetWrapper=wrapper;
+   // Correct the sample-model forward axis into the world's +Z heading convention.
+   wrapper.rotation.y=animationPreference==="fox"?Math.PI:0;
+   if(gltf.animations&&gltf.animations.length){
+    const mixer=new THREE.AnimationMixer(model);
+    const clips=gltf.animations;
+    const preferred=clips.find(c=>animationPreference==="fox"?/walk|run/i.test(c.name):/walk|run|gallop/i.test(c.name))||clips[0];
+    const action=mixer.clipAction(preferred);action.play();
+    animal.modelMixer=mixer;animal.modelAction=action;
+    wildlifeMixers.push({mixer,animal,clips,preference:animationPreference});
+   }
+  }
+ },undefined,error=>console.warn("Optional wildlife model unavailable; using procedural fallback:",url,error));
+}
+attachWildlifeAsset("https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Fox/glTF-Binary/Fox.glb",["fox"],1.45,"fox");
+attachWildlifeAsset("https://threejs.org/examples/models/gltf/Horse.glb",["deer"],2.05,"horse");
+
+// Fox territories have visible earth-and-root dens; foxes tend to patrol nearby.
+const foxDens=[];
+function makeFoxDen(x,z){
+ const den=new THREE.Group(),earth=mat(0x594735,.99),rootMat=mat(0x493727,.98),moss=mat(0x45613a,1);
+ const mound=makeMesh(new THREE.SphereGeometry(2.5,14,10),earth,0,.75,0,den);
+ mound.scale.set(1.35,.62,1);
+ makeMesh(new THREE.SphereGeometry(.82,12,9),mat(0x171b17),0,.55,1.82,den).scale.set(1,.78,.25);
+ for(let i=0;i<5;i++){
+  const root=makeMesh(new THREE.CylinderGeometry(.06,.13,rand(1.5,3),6),rootMat,rand(-2,2),.5,rand(-1.5,1.5),den);
+  root.rotation.z=rand(-.8,.8);root.rotation.x=rand(-.6,.6);
+ }
+ makeMesh(new THREE.SphereGeometry(1.2,10,8),moss,1.1,1.25,-.35,den).scale.set(1.4,.18,1);
+ den.position.set(x,heightAt(x,z),z);scene.add(den);
+ foxDens.push({x,z,mesh:den});
+}
+makeFoxDen(185,-115);makeFoxDen(-275,90);makeFoxDen(365,180);
+for(const fox of wildlife.filter(a=>a.type==="fox")){
+ const den=foxDens.reduce((best,d)=>Math.hypot(d.x-fox.x,d.z-fox.z)<Math.hypot(best.x-fox.x,best.z-fox.z)?d:best,foxDens[0]);
+ fox.denX=den.x;fox.denZ=den.z;fox.territory=105;
+}
+
+// Ancient colossi are rare, distant giants. They migrate slowly across the wilderness.
+const colossi=[];
+function makeColossus(name,x,z,kind){
+ const g=new THREE.Group();
+ const hide=mat(kind==="mossback"?0x53624a:kind==="stonehorn"?0x77796f:0x493f38,.98);
+ const pale=mat(kind==="mossback"?0x71815a:0x9b927d,.95);
+ const body=makeMesh(new THREE.SphereGeometry(1,24,18),hide,0,4.1,0,g);
+ body.scale.set(2.8,2.5,4.4);
+ const shoulder=makeMesh(new THREE.SphereGeometry(1,18,14),hide,0,4.65,2.1,g);
+ shoulder.scale.set(2.35,2.25,2.2);
+ const head=makeMesh(new THREE.SphereGeometry(1,18,14),hide,0,5.15,3.7,g);
+ head.scale.set(1.3,1.35,1.5);
+ for(const side of [-1,1]){
+  const eye=makeMesh(new THREE.SphereGeometry(.13,10,8),mat(0xe0b86a,.3,.1),side*1.08,5.42,4.85,g);
+  eye.material.emissive=new THREE.Color(0x38220c);eye.material.emissiveIntensity=.3;
+  const leg=makeMesh(new THREE.CylinderGeometry(.55,.78,2.9,10),hide,side*1.65,1.55,side*.25,g);
+  leg.userData.side=side;
+  if(kind==="stonehorn"){
+   const horn=makeMesh(new THREE.ConeGeometry(.36,2.1,8),pale,side*.75,6.55,4.1,g);horn.rotation.z=side*.45;
+  }else{
+   const ridge=makeMesh(new THREE.ConeGeometry(.55,1.8,7),pale,side*.75,6.35,2.5,g);ridge.rotation.z=side*.35;
+  }
+ }
+ if(kind==="mossback"){
+  for(let i=0;i<9;i++){
+   const mossPatch=makeMesh(new THREE.SphereGeometry(rand(.35,.8),9,7),mat(i%2?0x526f3e:0x71814a,1),rand(-2,2),6.1,rand(-2.5,2.5),g);
+   mossPatch.scale.y=.25;
+  }
+ }
+ g.position.set(x,heightAt(x,z),z);scene.add(g);
+ const beast={name,kind,g,x,z,heading:rand(0,Math.PI*2),speed:kind==="stonehorn"?1.5:1.05,phase:rand(0,10),turn:rand(8,18),legs:g.children.filter(c=>c.geometry&&c.geometry.type==="CylinderGeometry")};
+ colossi.push(beast);
+}
+makeColossus("Mossback Elder",-390,-40,"mossback");
+makeColossus("The Stonehorn",405,-365,"stonehorn");
+makeColossus("Ashen Wanderer",430,390,"ashen");
+function makeBird(x,y,z,phase){
+ const g=new THREE.Group();
+ const body=makeMesh(new THREE.SphereGeometry(.22,10,8),animalMaterials.bird,0,0,0,g);body.scale.set(.8,.8,1.5);
+ const wingL=makeMesh(new THREE.BoxGeometry(.72,.045,.24),animalMaterials.wing,-.35,.02,0,g);
+ const wingR=makeMesh(new THREE.BoxGeometry(.72,.045,.24),animalMaterials.wing,.35,.02,0,g);
+ wingL.geometry.translate(-.34,0,0);wingR.geometry.translate(.34,0,0);
+ g.position.set(x,y,z);scene.add(g);
+ birds.push({g,x,y,z,phase,wingL,wingR,speed:rand(4,7),radius:rand(14,34),centerX:x,centerZ:z});
+}
+for(let i=0;i<14;i++)makeBird(rand(-170,170),rand(24,48),rand(-170,170),rand(0,Math.PI*2));
+
+function updateWildlife(dt){
+ for(const entry of wildlifeMixers){
+  const {mixer,animal,clips,preference}=entry;
+  const moving=animal.state==="wander"||animal.state==="flee";
+  const desired=clips.find(c=>preference==="fox"?(animal.state==="flee"?/run/i.test(c.name):/walk/i.test(c.name)):/walk|run|gallop/i.test(c.name))||clips[0];
+  if(desired&&animal.modelAction&&animal.modelAction.getClip()!==desired){
+   animal.modelAction.fadeOut(.18);
+   animal.modelAction=mixer.clipAction(desired);animal.modelAction.reset().fadeIn(.18).play();
+  }
+  mixer.update(dt);
+ }
+ for(const a of wildlife){
+  a.g.visible=!inCave&&!a.dead;
+  if(inCave||a.dead)continue;
+  a.phase+=dt;
+  a.stateTime-=dt;
+  const dx=player.position.x-a.x,dz=player.position.z-a.z,dist=Math.hypot(dx,dz);
+  if(dist<(a.type==="boar"?12: a.type==="fox"?17:22) && !a.fear){
+   a.fear=a.type==="boar"?2.2:4.2;a.state="flee";
+   if(dist<10&&Math.random()<.012)toast("The wildlife scatters at your approach.");
+  }
+  if(a.fear>0){
+   a.fear-=dt;a.state="flee";
+   const away=Math.atan2(-dx,-dz);a.heading=away;
+   a.x+=Math.sin(away)*a.speed*1.9*dt;a.z+=Math.cos(away)*a.speed*1.9*dt;
+   if(a.fear<=0){a.state="wander";a.stateTime=rand(2,6);}
+  }else if(a.stateTime<=0){
+   const roll=Math.random();
+   a.state=roll<.26?"graze":roll<.34?"rest":roll<.43?"drink":"wander";
+   a.stateTime=rand(2.5,8);
+   if(a.state==="wander"){
+    a.heading+=rand(-1.8,1.8);
+    if(a.type==="fox"&&a.denX!==undefined&&Math.hypot(a.x-a.denX,a.z-a.denZ)>a.territory){
+     a.heading=Math.atan2(a.denX-a.x,a.denZ-a.z);
+    }
+   }
+   if(a.state==="drink")a.heading=Math.atan2(-a.z,-a.x);
+  }
+  if(a.state==="wander"||a.state==="flee"||a.state==="drink"){
+   const pace=a.state==="flee"?a.speed*1.9:a.state==="drink"?.35:a.speed*.55;
+   a.x+=Math.sin(a.heading)*pace*dt;a.z+=Math.cos(a.heading)*pace*dt;
+  }
+  a.x=THREE.MathUtils.clamp(a.x,-WORLD/2+8,WORLD/2-8);
+  a.z=THREE.MathUtils.clamp(a.z,-WORLD/2+8,WORLD/2-8);
+  a.g.position.set(a.x,heightAt(a.x,a.z),a.z);
+  a.g.rotation.y=a.heading;
+  const moving=a.state==="wander"||a.state==="flee";
+  for(let i=0;i<a.legs.length;i++)a.legs[i].rotation.x=moving?Math.sin(a.phase*(a.state==="flee"?13:7)+i%2*Math.PI)*.42:Math.sin(a.phase*2+i)*.025;
+  a.tail.rotation.x=Math.PI/2.8+Math.sin(a.phase*3)*.12;
+  a.head.rotation.x=a.state==="graze"?.42+Math.sin(a.phase*1.5)*.035:Math.sin(a.phase*1.7)*.035;
+ }
+ for(const b of birds){
+  b.phase+=dt;
+  b.x+=Math.cos(b.phase*.22)*dt*b.speed*.28;
+  b.z+=Math.sin(b.phase*.22)*dt*b.speed*.28;
+  b.y+=Math.sin(b.phase*1.7)*dt*.65;
+  b.g.position.set(b.x,b.y,b.z);
+  b.g.rotation.y=Math.atan2(Math.cos(b.phase*.22),-Math.sin(b.phase*.22));
+  const flap=Math.sin(b.phase*8)*.58;
+  b.wingL.rotation.z=flap;b.wingR.rotation.z=-flap;
+  if(b.x>WORLD/2)b.x=-WORLD/2;if(b.x< -WORLD/2)b.x=WORLD/2;
+ }
+}
+
+/* =========================================================
+   THE LIVING REALMS EXPANSION
+   Food web, seasonal cycle, settlement routines, discoveries,
+   and combat telegraphs. All systems run inside the existing world.
+   ========================================================= */
+let currentSeason="Spring",seasonIndex=0,seasonClock=0;
+const seasonNames=["Spring","Summer","Autumn","Winter"];
+const seasonColors=[0x91c7a1,0xe4c77c,0xc77b43,0xb9d3df];
+let seasonalParticles=null,seasonalGeo=null,seasonalPositions=null;
+function createSeasonParticles(){
+ seasonalPositions=new Float32Array(260*3);
+ for(let i=0;i<260;i++){seasonalPositions[i*3]=rand(-45,45);seasonalPositions[i*3+1]=rand(2,28);seasonalPositions[i*3+2]=rand(-45,45)}
+ seasonalGeo=new THREE.BufferGeometry();seasonalGeo.setAttribute("position",new THREE.BufferAttribute(seasonalPositions,3));
+ seasonalParticles=new THREE.Points(seasonalGeo,new THREE.PointsMaterial({color:seasonColors[0],size:.2,transparent:true,opacity:.55,depthWrite:false}));scene.add(seasonalParticles);
+}
+createSeasonParticles();
+const landmarks=[];
+function makeLandmark(name,x,z,kind){
+ const g=new THREE.Group(),stone=mat(kind==="ruin"?0x77776d:kind==="camp"?0x796044:0x6d7771,.96),moss=mat(0x496b4a,1);
+ if(kind==="ruin"){
+  for(let i=0;i<5;i++){const a=i*Math.PI*2/5;const col=makeMesh(new THREE.BoxGeometry(1.3,rand(5,8),1.4),stone,Math.cos(a)*6,rand(2.5,4),Math.sin(a)*6,g);col.rotation.y=a*.2;}
+  const arch=makeMesh(new THREE.TorusGeometry(4,.42,8,20,Math.PI),stone,0,7,0,g);arch.rotation.x=Math.PI/2;
+  makeMesh(new THREE.BoxGeometry(3,.5,3),moss,0,.5,0,g);
+ }else if(kind==="camp"){
+  makeMesh(new THREE.ConeGeometry(4,5,5),mat(0x6d4933),0,2.5,0,g);
+  makeMesh(new THREE.CylinderGeometry(.7,.8,.5,10),mat(0x40372c),0,.25,5,g);
+  for(let i=0;i<3;i++){const log=makeMesh(new THREE.CylinderGeometry(.18,.18,4,8),stone,Math.cos(i*2.1)*2,.25,Math.sin(i*2.1)*2,g);log.rotation.z=Math.PI/2;}
+ }else{
+  makeMesh(new THREE.CylinderGeometry(1.3,1.8,9,8),stone,0,4.5,0,g);
+  makeMesh(new THREE.ConeGeometry(3,3,8),mat(0x4d4540),0,10,0,g);
+  makeMesh(new THREE.TorusGeometry(1.8,.16,8,24),mat(0x75d5d0,.3,.4),0,8.5,0,g);
+ }
+ g.position.set(x,heightAt(x,z),z);scene.add(g);
+ landmarks.push({name,x,z,kind,g,found:false});
+}
+makeLandmark("The Shattered Observatory",-310,-265,"ruin");
+makeLandmark("Mossveil Outpost",335,-250,"camp");
+makeLandmark("The Old King's Road",-330,285,"ruin");
+makeLandmark("The Starfall Shrine",350,330,"shrine");
+function spawnTrailEvent(){
+ if(inCave||activeTrailEvent)return;
+ const pool=trailEventTypes.filter(t=>!recentTrailEvents.slice(-2).includes(t.id));
+ const type=pool[Math.floor(Math.random()*pool.length)];
+ // Place discoveries ahead of the adventurer, but offset them from a straight line.
+ const forward=yaw+Math.PI,side=(Math.random()-.5)*1.5;
+ const dist=27+Math.random()*15;
+ const x=THREE.MathUtils.clamp(player.position.x+Math.sin(forward)*dist+Math.cos(forward)*side*15,-WORLD/2+24,WORLD/2-24);
+ const z=THREE.MathUtils.clamp(player.position.z+Math.cos(forward)*dist-Math.sin(forward)*side*15,-WORLD/2+24,WORLD/2-24);
+ const g=new THREE.Group(),glow=new THREE.MeshBasicMaterial({color:type.color,transparent:true,opacity:.24,side:THREE.DoubleSide});
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(2.2,.12,8,32),glow);ring.rotation.x=Math.PI/2;ring.position.y=.25;g.add(ring);
+ const pillar=new THREE.Mesh(new THREE.CylinderGeometry(.09,.28,3.4,8),new THREE.MeshBasicMaterial({color:type.color,transparent:true,opacity:.34}));pillar.position.y=2.1;g.add(pillar);
+ const orb=new THREE.Mesh(new THREE.SphereGeometry(.48,12,10),new THREE.MeshBasicMaterial({color:type.color,emissive:type.color,emissiveIntensity:1.2}));orb.position.y=4;g.add(orb);
+ if(type.id==="cache"){
+  const box=new THREE.Mesh(new THREE.BoxGeometry(1.8,1.1,1.2),mat(0x765032));box.position.y=.65;g.add(box);
+  const lid=new THREE.Mesh(new THREE.BoxGeometry(1.9,.25,1.3),mat(0xb18a4c));lid.position.y=1.28;g.add(lid);
+ }else if(type.id==="shrine"){
+  const base=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.4,.65,8),mat(0x777b75));base.position.y=.32;g.add(base);
+  const stone=new THREE.Mesh(new THREE.BoxGeometry(.6,2.6,.6),mat(0x8c8e82));stone.position.y=1.8;g.add(stone);
+ }else if(type.id==="tracks"){
+  for(let i=0;i<3;i++){const print=new THREE.Mesh(new THREE.SphereGeometry(.65,10,8),mat(0x51473b));print.scale.set(1,.12,1.7);print.position.set((i-1)*1.7,.05,i%2?1.4:-1.4);g.add(print)}
+ }else if(type.id==="spring"){
+  const pool=new THREE.Mesh(new THREE.CylinderGeometry(3.1,3.4,.18,24),new THREE.MeshBasicMaterial({color:0x2d9eaf,transparent:true,opacity:.55}));pool.position.y=.12;g.add(pool);
+ }else if(type.id==="herbs"){
+  for(let i=0;i<9;i++){const stem=new THREE.Mesh(new THREE.ConeGeometry(.18,1.2,6),mat(0x6b9d54));stem.position.set(rand(-2.2,2.2),.6,rand(-2.2,2.2));g.add(stem)}
+ }else{
+  const person=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.85,4,8),mat(0x8a6748));person.position.y=1.05;g.add(person);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.28,12,10),skin);head.position.y=1.85;g.add(head);
+ }
+ g.position.set(x,heightAt(x,z),z);scene.add(g);
+ activeTrailEvent={...type,x,z,g,age:0,serial:++trailEventSerial};recentTrailEvents.push(type.id);if(recentTrailEvents.length>5)recentTrailEvents.shift();
+ toast("A discovery lies ahead. Follow the glow and press E.");
+}
+function resolveTrailEvent(){
+ const e=activeTrailEvent;if(!e)return;
+ if(e.id==="wayfarer"){
+  resources.coins+=18;resources.food+=2;resources.herbs+=1;addXP(35);toast("You share supplies with the wayfarer. They leave you 18 coins and provisions.");
+ }else if(e.id==="cache"){
+  const wood=3+Math.floor(Math.random()*5),coins=8+Math.floor(Math.random()*18);resources.wood+=wood;resources.coins+=coins;resources.food+=2;addXP(45);toast("Cache opened: "+wood+" wood, provisions and "+coins+" coins!");
+ }else if(e.id==="spring"){
+  health=Math.min(maxHealth,health+35);stamina=100;resources.crystal+=1;addXP(55);toast("Aether spring: health and stamina restored, +1 crystal.");
+ }else if(e.id==="tracks"){
+  resources.ore+=4;resources.crystal+=1;addXP(65);toast("You study the colossal tracks and uncover 4 ore and a crystal.");
+ }else if(e.id==="shrine"){
+  resources.crystal+=2;resources.coins+=12;addXP(80);toast("The shrine answers your touch: +2 crystals, +12 coins.");
+ }else{
+  resources.herbs+=5;resources.food+=2;addXP(40);toast("You gather rare herbs and wild berries.");
+ }
+ discoveries.add("Trail: "+e.name);scene.remove(e.g);activeTrailEvent=null;travelSinceEncounter=0;
+}
+
+/* THE LIVING ROAD: caravans, fellow wanderers, storm cells and rare spirits. */
+let roadActors=[], roadActorClock=0, stormClock=95, stormWarning=null, stormFlash=null;
+let rareSpirit=null, rareSpiritCooldown=180, roadEncounterCount=0;
+const roadActorMat={
+ cloth:mat(0x8a6245,.92), red:mat(0x713f39,.92), canvas:mat(0xb5a078,.96),
+ wood:mat(0x63452d,.94), wheel:mat(0x30271f,.92), brass:mat(0xb28a4b,.45,.5),
+ spirit: new THREE.MeshStandardMaterial({color:0x9de9e7,emissive:0x3bc7c7,emissiveIntensity:1.45,transparent:true,opacity:.82,roughness:.25})
+};
+function makeRoadPerson(parent,x,y,z,coat=0x8a6245){
+ const g=new THREE.Group();g.position.set(x,y,z);parent.add(g);
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.34,.72,5,9),new THREE.MeshStandardMaterial({color:coat,roughness:.92}));
+ body.position.y=1.08;body.castShadow=true;g.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.25,10,8),new THREE.MeshStandardMaterial({color:0xc99c77,roughness:.9}));
+ head.position.y=1.78;head.castShadow=true;g.add(head);
+ const hood=new THREE.Mesh(new THREE.SphereGeometry(.28,10,8,0,Math.PI*2,0,Math.PI*.55),new THREE.MeshStandardMaterial({color:0x382f2b,roughness:.98}));
+ hood.position.y=1.91;g.add(hood);
+ return g;
+}
+function spawnRoadActor(kind){
+ const ahead=yaw+Math.PI,side=(Math.random()-.5)*1.5,dist=48+Math.random()*24;
+ const x=THREE.MathUtils.clamp(player.position.x+Math.sin(ahead)*dist+Math.cos(ahead)*side*18,-WORLD/2+25,WORLD/2-25);
+ const z=THREE.MathUtils.clamp(player.position.z+Math.cos(ahead)*dist-Math.sin(ahead)*side*18,-WORLD/2+25,WORLD/2-25);
+ const g=new THREE.Group();g.position.set(x,heightAt(x,z),z);scene.add(g);
+ if(kind==="caravan"){
+  const wagon=new THREE.Group();g.add(wagon);
+  const bed=new THREE.Mesh(new THREE.BoxGeometry(3.2,1.1,2.15),roadActorMat.wood);bed.position.y=1.25;bed.castShadow=true;wagon.add(bed);
+  const canopy=new THREE.Mesh(new THREE.BoxGeometry(2.7,1.55,1.9),roadActorMat.canvas);canopy.position.set(0,2.45,0);canopy.castShadow=true;wagon.add(canopy);
+  for(const xw of [-1.35,1.35])for(const zw of [-1.12,1.12]){
+   const wheel=new THREE.Mesh(new THREE.TorusGeometry(.52,.12,7,18),roadActorMat.wheel);wheel.position.set(xw,.62,zw);wheel.rotation.y=Math.PI/2;wheel.castShadow=true;wagon.add(wheel);
+  }
+  makeRoadPerson(g,0,0,2.1,0x8a513c);
+  const pack=new THREE.Mesh(new THREE.BoxGeometry(.8,.75,.65),roadActorMat.red);pack.position.set(-1.35,1.5,.1);g.add(pack);
+ }else{
+  makeRoadPerson(g,0,0,0,kind==="adventurer"?0x4d6658:0x815b42);
+  const pack=new THREE.Mesh(new THREE.BoxGeometry(.7,.9,.55),roadActorMat.wood);pack.position.set(-.42,1.25,-.15);g.add(pack);
+  if(kind==="adventurer"){
+   const blade=new THREE.Mesh(new THREE.BoxGeometry(.09,1.2,.12),roadActorMat.brass);blade.position.set(.55,1.1,.12);blade.rotation.z=-.25;g.add(blade);
+  }
+ }
+ const actor={kind,g,x,z,age:0,heading:Math.random()*Math.PI*2,phase:Math.random()*6,interacted:false};
+ roadActors.push(actor);roadEncounterCount++;
+ toast(kind==="caravan"?"You spot a travelling merchant caravan ahead.":"A lone adventurer is making their way through the wilds.");
+}
+function makeStormMarker(x,z){
+ const g=new THREE.Group();g.position.set(x,heightAt(x,z)+.2,z);scene.add(g);
+ const ring=new THREE.Mesh(new THREE.RingGeometry(2.8,3.5,32),new THREE.MeshBasicMaterial({color:0x8bd6e8,transparent:true,opacity:.8,side:THREE.DoubleSide}));
+ ring.rotation.x=-Math.PI/2;ring.position.y=.12;g.add(ring);
+ const beam=new THREE.Mesh(new THREE.CylinderGeometry(.08,.45,13,8,1,true),new THREE.MeshBasicMaterial({color:0x8bd6e8,transparent:true,opacity:.12}));
+ beam.position.y=6.5;g.add(beam);return g;
+}
+function triggerStormStrike(){
+ if(stormWarning){scene.remove(stormWarning.g);const x=stormWarning.x,z=stormWarning.z;
+  const bolt=new THREE.Group();bolt.position.set(x,heightAt(x,z),z);scene.add(bolt);
+  const points=[new THREE.Vector3(0,25,0),new THREE.Vector3(.8,19,.5),new THREE.Vector3(-.5,13,.8),new THREE.Vector3(.4,7,.2),new THREE.Vector3(0,.5,0)];
+  const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:0xc9f6ff}));
+  bolt.add(line);const flash=new THREE.PointLight(0x9eeaff,8,34);flash.position.y=7;bolt.add(flash);
+  stormFlash={g:bolt,time:.32};
+  if(Math.hypot(player.position.x-x,player.position.z-z)<6){health=Math.max(1,health-14);stamina=Math.max(0,stamina-25);toast("Lightning clips you! Keep moving when the storm marks the ground.");}
+  else toast("Lightning strikes the wilderness nearby.");
+  stormWarning=null;
+ }
+}
+function spawnRareSpirit(){
+ const ahead=yaw+Math.PI,dist=35+Math.random()*25;
+ const x=THREE.MathUtils.clamp(player.position.x+Math.sin(ahead)*dist,-WORLD/2+20,WORLD/2-20);
+ const z=THREE.MathUtils.clamp(player.position.z+Math.cos(ahead)*dist,-WORLD/2+20,WORLD/2-20);
+ const g=new THREE.Group();g.position.set(x,heightAt(x,z),z);scene.add(g);
+ const core=new THREE.Mesh(new THREE.IcosahedronGeometry(1.15,2),roadActorMat.spirit);core.position.y=2.2;g.add(core);
+ for(let i=0;i<3;i++){const orb=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),roadActorMat.spirit);orb.position.set(Math.cos(i*2.1)*1.45,1.5+Math.sin(i*2.1)*.5,Math.sin(i*2.1)*1.45);g.add(orb);}
+ const halo=new THREE.Mesh(new THREE.TorusGeometry(1.8,.045,6,40),new THREE.MeshBasicMaterial({color:0xb4ffff,transparent:true,opacity:.8}));halo.position.y=2.2;halo.rotation.x=.9;g.add(halo);
+ const light=new THREE.PointLight(0x5ce6e0,2.4,18);light.position.y=2.4;g.add(light);
+ rareSpirit={g,x,z,age:0};toast("A rare Aether wisp has appeared. It is shy — approach gently and press E.");
+}
+function updateLivingRoad(dt){
+ roadActorClock+=dt;stormClock-=dt;rareSpiritCooldown-=dt;
+ if(roadActorClock>72&&roadActors.length<2){roadActorClock=0;spawnRoadActor(Math.random()<.56?"caravan":"adventurer");}
+ for(let i=roadActors.length-1;i>=0;i--){
+  const a=roadActors[i];a.age+=dt;a.phase+=dt*2;
+  const dx=player.position.x-a.x,dz=player.position.z-a.z,dist=Math.hypot(dx,dz);
+  if(a.kind==="caravan"){a.g.position.x+=Math.sin(a.heading)*dt*1.4;a.g.position.z+=Math.cos(a.heading)*dt*1.4;}
+  else{a.g.position.x+=Math.sin(a.heading)*dt*.8;a.g.position.z+=Math.cos(a.heading)*dt*.8;}
+  a.x=a.g.position.x;a.z=a.g.position.z;a.g.position.y=heightAt(a.x,a.z);
+  a.g.rotation.y=a.heading;
+  if(a.age>150||dist>145){scene.remove(a.g);roadActors.splice(i,1);}
+ }
+ if(stormClock<0&&!stormWarning&&weather==="Rain"&&!inCave){
+  const ahead=yaw+Math.PI,dist=15+Math.random()*28;
+  const x=player.position.x+Math.sin(ahead)*dist+(Math.random()-.5)*18;
+  const z=player.position.z+Math.cos(ahead)*dist+(Math.random()-.5)*18;
+  stormWarning={x,z,g:makeStormMarker(x,z),time:2.8};toast("The storm is gathering! Watch for the glowing ground marker.");
+ }
+ if(stormWarning){stormWarning.time-=dt;stormWarning.g.children[0].rotation.z+=dt*1.8;stormWarning.g.children[0].scale.setScalar(1+Math.sin(travelClock*8)*.12);if(stormWarning.time<=0)triggerStormStrike();}
+ if(stormFlash){stormFlash.time-=dt;stormFlash.g.children[0].material.opacity=Math.max(0,stormFlash.time*3);if(stormFlash.time<=0){scene.remove(stormFlash.g);stormFlash=null;}}
+ if(!rareSpirit&&rareSpiritCooldown<=0&&travelDistance>220&&Math.random()<dt*.012){spawnRareSpirit();rareSpiritCooldown=260;}
+ if(rareSpirit){rareSpirit.age+=dt;rareSpirit.g.position.y=heightAt(rareSpirit.x,rareSpirit.z)+Math.sin(travelClock*2)*.5;
+  rareSpirit.g.rotation.y+=dt*.35;
+  if(rareSpirit.age>95){scene.remove(rareSpirit.g);rareSpirit=null;rareSpiritCooldown=300;}}
+}
+function interactLivingRoad(){
+ for(let i=0;i<roadActors.length;i++){
+  const a=roadActors[i],d=Math.hypot(player.position.x-a.x,player.position.z-a.z);
+  if(d<7){
+   if(a.kind==="caravan"){
+    if(resources.herbs>=3){resources.herbs-=3;resources.coins+=32;resources.food+=1;toast("Merchant trade: 3 herbs exchanged for 32 coins and a meal.");}
+    else if(resources.ore>=2){resources.ore-=2;resources.coins+=25;toast("Merchant trade: 2 ore exchanged for 25 coins.");}
+    else toast("The merchant offers 32 coins for 3 herbs, or 25 coins for 2 ore.");
+   }else{
+    if(resources.food>=2){resources.food-=2;resources.coins+=45;resources.crystal+=1;addXP(65);toast("You share food with the adventurer. They reward you with 45 coins and an aether shard.");}
+    else toast("The adventurer is exhausted. Bring 2 food to help them continue their journey.");
+   }
+   a.interacted=true;return true;
+  }
+ }
+ if(rareSpirit&&Math.hypot(player.position.x-rareSpirit.x,player.position.z-rareSpirit.z)<7){
+  resources.crystal+=3;resources.herbs+=4;addXP(120);discoveries.add("Aether Wisp");scene.remove(rareSpirit.g);rareSpirit=null;rareSpiritCooldown=420;toast("The wisp blesses you: +3 crystals, +4 rare herbs and 120 XP.");return true;
+ }
+ return false;
+}
+
+function updateTravel(dt){
+ if(inCave)return;
+ travelClock+=dt;
+ updateLivingRoad(dt);
+ updateFrontier(dt);
+ updateAdventure(dt);
+ if(activeTrailEvent){
+  activeTrailEvent.age+=dt;
+  activeTrailEvent.g.rotation.y+=dt*.22;
+  const orb=activeTrailEvent.g.children.find(c=>c.geometry?.type==="SphereGeometry");if(orb)orb.position.y=4+Math.sin(travelClock*2.2)*.28;
+  if(activeTrailEvent.age>105){scene.remove(activeTrailEvent.g);activeTrailEvent=null;toast("The trail grows quiet. Another discovery will find you later.");travelSinceEncounter=0;}
+ }
+ if(!activeTrailEvent&&travelSinceEncounter>115&&travelClock>24){spawnTrailEvent();}
+ const text=document.getElementById("journeyText"),fill=document.getElementById("journeyFill"),title=document.getElementById("journeyTitle");
+ if(activeTrailEvent){title.textContent="✦ DISCOVERY NEARBY";text.textContent=activeTrailEvent.name+" — "+activeTrailEvent.hint+" Move close and press E.";fill.style.width="100%";}
+ else{title.textContent="THE WANDERER’S PATH";const left=Math.max(0,115-travelSinceEncounter);text.textContent=left>0?"Next trail discovery in about "+Math.ceil(left)+" m. Caravans, storms and rare wisps may appear between discoveries.":"The wilderness is stirring nearby…";fill.style.width=(Math.min(1,travelSinceEncounter/115)*100)+"%";}
+}
+
+
+/* Two hidden side-caverns are discoverable landmarks that lead into the existing dungeon. */
+const hiddenCaveSites=[{x:-315,z:-205,name:"Mossveil Hollow"},{x:365,z:-315,name:"The Glassroot Grotto"}];
+const hiddenCaveMeshes=[];
+for(const site of hiddenCaveSites){
+ const g=new THREE.Group();g.position.set(site.x,heightAt(site.x,site.z),site.z);
+ const arch=new THREE.Mesh(new THREE.TorusGeometry(4.2,.85,8,18,Math.PI),rockMat);arch.rotation.z=Math.PI;arch.position.y=3.2;g.add(arch);
+ const dark=new THREE.Mesh(new THREE.CircleGeometry(3.55,20),new THREE.MeshBasicMaterial({color:0x07100f}));dark.position.set(0,2.1,-.1);g.add(dark);
+ const glow=new THREE.PointLight(0x70c7b4,1.7,15);glow.position.set(0,2.4,2);g.add(glow);
+ for(let n=0;n<5;n++){const crystal=new THREE.Mesh(new THREE.ConeGeometry(.22,.9,5),materials.crystal);crystal.position.set(rand(-3.3,3.3),rand(.6,2.5),rand(-.8,.8));g.add(crystal);}
+ scene.add(g);hiddenCaveMeshes.push({site,g,found:false});
+}
+function interactHiddenCaves(){
+ for(const c of hiddenCaveMeshes){
+  if(Math.hypot(player.position.x-c.site.x,player.position.z-c.site.z)<9){
+   if(!c.found){c.found=true;discoveries.add(c.site.name);resources.coins+=30;addXP(100);toast("Hidden cavern discovered: "+c.site.name+" · +30 coins");}
+   enterCave();return true;
+  }
+ }
+ return false;
+}
+
+
+/* AETHERFALL: REALMFRONTIER — living factions, contested roads and expanded landmarks. */
+const frontierFactions=[
+ {id:"dawn",name:"Dawnwardens",color:0xb9a36a,coat:0x897348,hostile:"ash",line:"Keepers of the old roads. They escort pilgrims and defend settlements."},
+ {id:"ash",name:"Ashen Covenant",color:0x9d5545,coat:0x633d37,hostile:"dawn",line:"A hard-bitten frontier company seeking relics beneath the old ruins."},
+ {id:"tide",name:"Tidemarch Guild",color:0x679ba8,coat:0x456b78,hostile:null,line:"Scouts, traders and river guides who map forgotten crossings."}
+];
+const frontierSites=[
+ {name:"The Sunken Watch",x:185,z:-255,kind:"watch",found:false,desc:"A collapsed watchfort overlooks an old trade road."},
+ {name:"Cinderbreak Camp",x:-245,z:255,kind:"camp",found:false,desc:"A rough camp where the Ashen Covenant searches for buried relics."},
+ {name:"Tidemarch Crossing",x:405,z:-90,kind:"bridge",found:false,desc:"A weathered crossing marked by the Tidemarch Guild."},
+ {name:"The Windcarved Circle",x:-410,z:-115,kind:"stones",found:false,desc:"Ancient standing stones hum when the wind changes."},
+ {name:"Mossveil Orchard",x:75,z:390,kind:"grove",found:false,desc:"An overgrown orchard, still heavy with strange fruit."},
+ {name:"The Old King's Road",x:-80,z:-365,kind:"road",found:false,desc:"Broken milestones trace a road older than the village."}
+];
+const frontierGroups=[],frontierDecor=[];
+function frontierMaterial(color,rough=.9,metal=0){return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});}
+function buildFrontierSite(s){
+ const g=new THREE.Group();g.position.set(s.x,heightAt(s.x,s.z),s.z);scene.add(g);
+ const stone=frontierMaterial(s.kind==="camp"?0x65554a:0x77786d),wood=frontierMaterial(0x60432c),moss=frontierMaterial(0x526c42),cloth=frontierMaterial(0x8c6549);
+ const box=(w,h,d,x,y,z,m=stone)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;g.add(o);return o;};
+ const cylinder=(r1,r2,h,x,y,z,m=stone)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,8),m);o.position.set(x,y,z);o.castShadow=true;g.add(o);return o;};
+ if(s.kind==="watch"){
+  for(let i=0;i<4;i++){const a=i*Math.PI/2;const x=Math.cos(a)*5,z=Math.sin(a)*5;box(1.5,5,1.5,x,2.5,z);box(2.1,.6,2.1,x,5.2,z,wood);}
+  box(9,.7,1.2,0,1.3,0,wood);box(1.1,3,1.1,0,2.5,-3.6,wood);
+ }else if(s.kind==="camp"){
+  for(let i=0;i<3;i++){const x=(i-1)*4;const tent=new THREE.Mesh(new THREE.ConeGeometry(2.7,3.6,4),cloth);tent.position.set(x,1.8,0);tent.rotation.y=Math.PI/4;tent.castShadow=true;g.add(tent);}
+  const fire=new THREE.Mesh(new THREE.IcosahedronGeometry(.65,1),frontierMaterial(0xff8c39,.5));fire.position.set(0,.7,4);g.add(fire);
+  const glow=new THREE.PointLight(0xff7a36,1.6,15);glow.position.set(0,2,4);g.add(glow);
+ }else if(s.kind==="bridge"){
+  for(let i=0;i<7;i++){box(1.8,.35,7,-6+i*2,1.1,0,wood);cylinder(.18,.18,2.8,-6+i*2,2.2,-3,wood);}
+  box(15,.45,1,0,2.4,-3,wood);box(15,.45,1,0,2.4,3,wood);
+ }else if(s.kind==="stones"){
+  for(let i=0;i<9;i++){const a=i*Math.PI*2/9;const o=new THREE.Mesh(new THREE.BoxGeometry(1.4,rand(3,5),.8),stone);o.position.set(Math.cos(a)*6,o.geometry.parameters.height/2,Math.sin(a)*6);o.rotation.y=a;o.rotation.z=rand(-.1,.1);o.castShadow=true;g.add(o);}
+  const rune=new THREE.Mesh(new THREE.TorusGeometry(2.5,.06,6,32),new THREE.MeshBasicMaterial({color:0x8bc9bb,transparent:true,opacity:.65}));rune.rotation.x=Math.PI/2;rune.position.y=.25;g.add(rune);
+ }else if(s.kind==="grove"){
+  for(let i=0;i<7;i++){const x=rand(-7,7),z=rand(-6,6);cylinder(.35,.55,4,x,2,z,wood);const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(rand(1.8,2.7),1),moss);crown.position.set(x,4.2,z);crown.castShadow=true;g.add(crown);}
+  for(let i=0;i<8;i++){const fruit=new THREE.Mesh(new THREE.SphereGeometry(.22,8,6),frontierMaterial(0xc18b54,.55));fruit.position.set(rand(-7,7),rand(1,3),rand(-6,6));g.add(fruit);}
+ }else{
+  for(let i=0;i<9;i++){const x=-12+i*3;box(2.2,.45,1.2,x,.3,0,wood);if(i%2===0)box(.8,.7,.8,x,.8,0,stone);}
+ }
+ // Small environmental storytelling props make each landmark readable from a distance.
+ for(let i=0;i<5;i++){const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(rand(.45,1.05),0),stone);rock.position.set(rand(-10,10),.35,rand(-9,9));rock.scale.y=.65;rock.castShadow=true;g.add(rock);}
+ frontierDecor.push(g);return g;
+}
+for(const s of frontierSites)s.g=buildFrontierSite(s);
+function makeFactionUnit(faction,x,z){
+ const group=new THREE.Group();group.position.set(x,heightAt(x,z),z);scene.add(group);
+ const coat=frontierMaterial(faction.coat),skin=frontierMaterial(0xc99b78),metal=frontierMaterial(0x9d9b88,.38,.5);
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.65,4,8),coat);body.position.y=1.05;body.castShadow=true;group.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.22,9,7),skin);head.position.y=1.7;group.add(head);
+ const helmet=new THREE.Mesh(new THREE.SphereGeometry(.26,9,7,0,Math.PI*2,0,Math.PI*.55),metal);helmet.position.y=1.82;group.add(helmet);
+ const spear=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,2.5,6),materials.wood);spear.position.set(.42,1.4,.12);spear.rotation.z=-.12;group.add(spear);
+ const shield=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.12,8),metal);shield.position.set(-.43,1.15,.25);shield.rotation.z=.2;group.add(shield);
+ return {g:group,x,z,heading:Math.random()*Math.PI*2,phase:Math.random()*5,hp:100,alive:true};
+}
+function createFrontierGroup(factionId,x,z,mode="patrol"){
+ const faction=frontierFactions.find(f=>f.id===factionId),g={faction,mode,units:[],x,z,age:0,claimed:false,skirmish:mode==="battle",rewarded:false};
+ for(let i=0;i<(mode==="battle"?4:3);i++){const a=i*Math.PI*2/4;g.units.push(makeFactionUnit(faction,x+Math.cos(a)*3,z+Math.sin(a)*3));}
+ frontierGroups.push(g);return g;
+}
+createFrontierGroup("dawn",185,-255,"guard");
+createFrontierGroup("ash",-245,255,"guard");
+createFrontierGroup("tide",405,-90,"patrol");
+const frontierBattle=createFrontierGroup("dawn",20,305,"battle");
+const frontierOpponents=[];
+for(let i=0;i<4;i++)frontierOpponents.push(makeFactionUnit(frontierFactions[1],30+Math.cos(i*Math.PI/2)*4,315+Math.sin(i*Math.PI/2)*4));
+let frontierClock=0;
+function updateFrontier(dt){
+ frontierClock+=dt;
+ updateFrontierAge(dt);
+ updateFrontierPolity(dt);
+ for(const site of frontierSites){
+  const d=Math.hypot(player.position.x-site.x,player.position.z-site.z);
+  if(!site.found&&d<24){site.found=true;discoveries.add(site.name);resources.coins+=15;addXP(55);toast("New area discovered: "+site.name+" · "+site.desc);}
+ }
+ for(const group of frontierGroups){
+  group.age+=dt;
+  for(let i=0;i<group.units.length;i++){
+   const u=group.units[i];if(!u.alive)continue;u.phase+=dt*2;
+   let tx=group.x+Math.cos(u.phase*.25+i*2)*2.5,tz=group.z+Math.sin(u.phase*.25+i*2)*2.5;
+   if(group.mode==="patrol"){tx+=Math.sin(frontierClock*.12)*9;tz+=Math.cos(frontierClock*.1)*8;}
+   u.x=THREE.MathUtils.damp(u.x,tx,.6,dt);u.z=THREE.MathUtils.damp(u.z,tz,.6,dt);
+   u.g.position.set(u.x,heightAt(u.x,u.z),u.z);u.g.rotation.y=Math.atan2(tx-u.x,tz-u.z);
+  }
+ }
+ // A distant skirmish is staged as a readable encounter; fighters circle and clash.
+ if(frontierBattle&&!frontierBattle.resolved){
+  for(let i=0;i<frontierBattle.units.length;i++){
+   const a=frontierBattle.units[i],b=frontierOpponents[i];if(!a.alive||!b.alive)continue;
+   const angle=frontierClock*.75+i*Math.PI/2;
+   a.x=20+Math.cos(angle)*3.5;a.z=305+Math.sin(angle)*3.5;
+   b.x=20-Math.cos(angle)*3.5;b.z=305-Math.sin(angle)*3.5;
+   a.g.position.set(a.x,heightAt(a.x,a.z)+Math.abs(Math.sin(frontierClock*4+i))*.12,a.z);
+   b.g.position.set(b.x,heightAt(b.x,b.z)+Math.abs(Math.sin(frontierClock*4+i+1))*.12,b.z);
+   a.g.rotation.y=Math.atan2(b.x-a.x,b.z-a.z);b.g.rotation.y=Math.atan2(a.x-b.x,a.z-b.z);
+  }
+  if(frontierClock>32){frontierBattle.resolved=true;for(const u of frontierOpponents){scene.remove(u.g);u.alive=false;}toast("The Dawnwardens win the skirmish. Survivors regroup near the old road.");}
+ }
+}
+function interactFrontier(){
+ for(const s of frontierSites){if(Math.hypot(player.position.x-s.x,player.position.z-s.z)<12){
+  if(s.kind==="grove"){resources.food+=3;resources.herbs+=2;toast("You forage the Mossveil Orchard: +3 food, +2 herbs.");}
+  else if(s.kind==="stones"){resources.crystal+=1;addXP(35);toast("The Windcarved Circle hums. You gather a loose Aether fragment.");}
+  else if(s.kind==="camp"){if(resources.food>=1){resources.food--;resources.coins+=18;toast("You share a meal with the camp. The soldiers pay 18 coins.");}else toast("The soldiers are busy searching the ruins. They might trade for a meal.");}
+  else if(s.kind==="bridge"){resources.coins+=8;toast("A Tidemarch scout marks your map and pays 8 coins for your route notes.");}
+  else{resources.ore+=2;toast("You salvage 2 ore from the old watchfort.");}
+  return true;
+ }}
+ for(const group of frontierGroups){
+  if(Math.hypot(player.position.x-group.x,player.position.z-group.z)<11){
+   const f=group.faction;
+   if(group.mode==="battle"&&group.resolved){toast("The Dawnwardens are tending their wounded.");return true;}
+   if(f.id==="dawn"&&resources.food>=1){resources.food--;resources.coins+=12;addXP(25);toast("The Dawnwardens accept your provisions. +12 coins, +25 XP.");}
+   else if(f.id==="ash"&&resources.ore>=1){resources.ore--;resources.coins+=16;toast("The Ashen Covenant trades 1 ore for 16 coins.");}
+   else if(f.id==="tide"){resources.coins+=5;toast("A Tidemarch scout shares a shortcut. +5 coins.");}
+   else toast(f.name+": "+f.line);
+   return true;
+  }
+ }
+ if(frontierBattle&&!frontierBattle.resolved&&Math.hypot(player.position.x-20,player.position.z-305)<18){toast("A battle rages ahead! The Dawnwardens are fighting the Ashen Covenant. You can watch from a safe distance.");return true;}
+ return false;
+}
+
+
+/* AETHERFALL: FRONTIER AGE — regional biomes, faction campaigns, keeps and forgotten halls. */
+const frontierRegions=[
+ {name:"Frostmere Reach",x:-430,z:390,r:105,color:0x9ec4c5,kind:"frost",hint:"Wind-scoured highlands where old watchfires still burn."},
+ {name:"Emberfall March",x:430,z:350,r:112,color:0xb97958,kind:"ember",hint:"A scorched frontier threaded with iron-rich stone."},
+ {name:"The Verdant Expanse",x:-430,z:-390,r:118,color:0x7fa46c,kind:"verdant",hint:"A deep green basin full of medicinal growth."},
+ {name:"Glasswater Basin",x:430,z:-400,r:112,color:0x6ba8b2,kind:"glass",hint:"A strange wetland where aether crystals surface."}
+];
+const regionMarkers=[];
+for(const r of frontierRegions){
+ const g=new THREE.Group();g.position.set(r.x,heightAt(r.x,r.z)+.15,r.z);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(r.r*.22,.16,6,48),new THREE.MeshBasicMaterial({color:r.color,transparent:true,opacity:.62}));
+ ring.rotation.x=Math.PI/2;g.add(ring);
+ const pillar=new THREE.Mesh(new THREE.CylinderGeometry(.22,.38,5,7),frontierMaterial(r.color,.5,.25));pillar.position.y=2.5;g.add(pillar);
+ const cap=new THREE.Mesh(new THREE.OctahedronGeometry(.8),new THREE.MeshBasicMaterial({color:r.color}));cap.position.y=5.2;g.add(cap);
+ scene.add(g);regionMarkers.push({r,g,found:false});
+}
+const frontierKeeps=[];
+function buildFrontierKeep(x,z,name,factionId){
+ const g=new THREE.Group();g.position.set(x,heightAt(x,z),z);scene.add(g);
+ const stone=frontierMaterial(0x77766c),timber=frontierMaterial(0x60442f),banner=frontierMaterial(frontierFactions.find(f=>f.id===factionId).color);
+ const wall=(w,h,d,px,py,pz,m=stone)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(px,py,pz);o.castShadow=true;o.receiveShadow=true;g.add(o);};
+ wall(16,3,1.3,0,1.5,-7);wall(16,3,1.3,0,1.5,7);wall(1.3,3,14,-8,1.5,0);wall(1.3,3,14,8,1.5,0);
+ for(const [px,pz] of [[-8,-7],[8,-7],[-8,7],[8,7]]){
+  wall(2.1,7,2.1,px,3.5,pz);wall(2.8,.5,2.8,px,7.2,pz,timber);
+  const flag=new THREE.Mesh(new THREE.BoxGeometry(.12,2.8,1.7),banner);flag.position.set(px,8.4,pz);g.add(flag);
+ }
+ wall(5,2,1.2,0,1,7.8,timber);
+ const brazier=new THREE.Mesh(new THREE.IcosahedronGeometry(.65,1),frontierMaterial(0xff9a45,.45));brazier.position.set(0,1,0);g.add(brazier);
+ const light=new THREE.PointLight(0xff9b54,1.1,18);light.position.set(0,3,0);g.add(light);
+ frontierKeeps.push({name,x,z,factionId,g,light});return g;
+}
+buildFrontierKeep(255,-330,"Northwatch Keep","dawn");
+buildFrontierKeep(-330,315,"Cinderwatch Hold","ash");
+buildFrontierKeep(355,-25,"Tidemarch Bastion","tide");
+const campaignArmies=[];
+function spawnCampaignArmy(factionId,x,z,targetX,targetZ){
+ const faction=frontierFactions.find(f=>f.id===factionId),units=[];
+ const g=new THREE.Group();g.position.set(x,heightAt(x,z),z);scene.add(g);
+ for(let i=0;i<5;i++){
+  const u=makeFactionUnit(faction,x+(i%3-1)*2,z+Math.floor(i/3)*2);units.push(u);
+ }
+ const army={factionId,faction,x,z,targetX,targetZ,units,g,progress:0,raid:false,age:0};
+ campaignArmies.push(army);return army;
+}
+spawnCampaignArmy("dawn",170,-235,-245,255);
+spawnCampaignArmy("ash",-220,235,185,-255);
+spawnCampaignArmy("tide",390,-75,75,390);
+let campaignClock=0,frontierRegionToast=0;
+
+const frontierTerritories=[
+ {name:"Mossveil Ward",x:75,z:390,owner:"dawn",influence:{dawn:38,ash:12,tide:20}},
+ {name:"Cinder March",x:-245,z:255,owner:"ash",influence:{dawn:10,ash:42,tide:12}},
+ {name:"Sunken Coast",x:185,z:-255,owner:"dawn",influence:{dawn:35,ash:15,tide:22}},
+ {name:"Glasswater Reach",x:405,z:-90,owner:"tide",influence:{dawn:12,ash:10,tide:48}},
+ {name:"Windscar Hills",x:-410,z:-115,owner:null,influence:{dawn:15,ash:15,tide:15}},
+ {name:"King's Road",x:-80,z:-365,owner:null,influence:{dawn:18,ash:18,tide:18}}
+];
+const factionRelations={dawn:0,ash:0,tide:0};
+const frontierSettlements=[
+ {name:"Mossveil Homestead",x:92,z:365,pop:4,food:8,level:1,owner:"dawn"},
+ {name:"Cinderbreak Outpost",x:-265,z:275,pop:3,food:5,level:1,owner:"ash"},
+ {name:"Tidemarch Wharf",x:390,z:-65,pop:5,food:10,level:1,owner:"tide"}
+];
+const playerMilitia=[];
+const settlementStructures=[];
+function growSettlementVisual(s){
+ const g=new THREE.Group();g.position.set(s.x,heightAt(s.x,s.z),s.z);scene.add(g);
+ const wood=frontierMaterial(0x60432f),stone=frontierMaterial(0x817d70),roof=frontierMaterial(s.owner==="ash"?0x75443b:s.owner==="tide"?0x456c78:0x8b7549);
+ const base=new THREE.Mesh(new THREE.BoxGeometry(5,2.8,4.5),wood);base.position.y=1.4;base.castShadow=true;g.add(base);
+ const roofMesh=new THREE.Mesh(new THREE.ConeGeometry(3.9,2.5,4),roof);roofMesh.position.y=4;roofMesh.rotation.y=Math.PI/4;roofMesh.castShadow=true;g.add(roofMesh);
+ const door=new THREE.Mesh(new THREE.BoxGeometry(.9,1.7,.12),stone);door.position.set(0,.85,2.31);g.add(door);
+ const chimney=new THREE.Mesh(new THREE.BoxGeometry(.55,2,.55),stone);chimney.position.set(1.3,3.5,-1);g.add(chimney);
+ const lantern=new THREE.PointLight(0xffb56a,.45,9);lantern.position.set(0,2.2,3);g.add(lantern);
+ g.position.x+=((settlementStructures.filter(x=>x.s===s).length%3)-1)*7;
+ g.position.z+=Math.floor(settlementStructures.filter(x=>x.s===s).length/3)*7;
+ settlementStructures.push({s,g});
+}
+function frontierTerritoryAt(x,z){return frontierTerritories.find(t=>Math.hypot(t.x-x,t.z-z)<22);}
+function factionLabel(id){return id?frontierFactions.find(f=>f.id===id)?.name||"Unknown":"Unclaimed";}
+function updateFrontierPolity(dt){
+ if(inCave){playerMilitia.forEach(u=>u.g.visible=false);return;}
+ playerMilitia.forEach((u,i)=>{
+  u.g.visible=true;const tx=player.position.x+Math.cos(frontierClock*.7+i*2.4)*4;
+  const tz=player.position.z+Math.sin(frontierClock*.7+i*2.4)*4;
+  u.x=THREE.MathUtils.damp(u.x,tx,1.2,dt);u.z=THREE.MathUtils.damp(u.z,tz,1.2,dt);
+  u.g.position.set(u.x,heightAt(u.x,u.z),u.z);u.g.rotation.y=Math.atan2(player.position.x-u.x,player.position.z-u.z);
+ });
+ for(const s of frontierSettlements){
+  s.food=Math.min(30,s.food+dt*.08);
+  if(s.food>=12&&s.pop<18){s.food-=12;s.pop++;if(s.pop%2===0)growSettlementVisual(s);toast(s.name+" grows: population "+s.pop+".");}
+  if(s.pop>=7&&s.level===1){s.level=2;for(let n=0;n<3;n++)growSettlementVisual(s);toast(s.name+" has grown into a village! New homes and workshops appear.");}
+  if(s.pop>=13&&s.level===2){s.level=3;for(let n=0;n<5;n++)growSettlementVisual(s);toast(s.name+" is now a thriving frontier town! Its skyline expands.");}
+ }
+}
+function openFrontierCouncil(){
+ const territoryRows=frontierTerritories.map(t=>`<p><b>${t.name}</b> — ${factionLabel(t.owner)} <small>· Dawn ${Math.round(t.influence.dawn)} / Ash ${Math.round(t.influence.ash)} / Tide ${Math.round(t.influence.tide)}</small></p>`).join("");
+ const settlementRows=frontierSettlements.map(s=>`<p><b>${s.name}</b> · ${["Hamlet","Village","Town"][s.level-1]} · Population ${s.pop} · ${factionLabel(s.owner)}</p>`).join("");
+ openCustom("Frontier Council",`<p>Shape the frontier through diplomacy, supplies, and military support. Your reputation changes how factions treat you.</p>
+ <h3>Faction standing</h3><p>Dawnwardens: ${factionRelations.dawn} · Ashen Covenant: ${factionRelations.ash} · Tidemarch Guild: ${factionRelations.tide}</p>
+ <p><button onclick="frontierDiplomacy('dawn')">Send Dawnwardens 2 food (+12 standing)</button>
+ <button onclick="frontierDiplomacy('ash')">Trade Ashen Covenant 2 ore (+12 standing)</button>
+ <button onclick="frontierDiplomacy('tide')">Fund Tidemarch scouts 20 coins (+12 standing)</button></p>
+ <h3>Territories</h3>${territoryRows}<p>Stand near a territory marker and press E to invest supplies and influence.</p>
+ <h3>Growing settlements</h3>${settlementRows}
+ <h3>Recruit an allied patrol</h3><p>Recruit 3 Dawnwarden guards for 35 coins, 3 food and 2 ore.</p><button onclick="recruitFrontierMilitia()">Recruit patrol</button>`);
+}
+function frontierDiplomacy(id){
+ if(id==="dawn"&&resources.food>=2){resources.food-=2;factionRelations.dawn+=12;}
+ else if(id==="ash"&&resources.ore>=2){resources.ore-=2;factionRelations.ash+=12;}
+ else if(id==="tide"&&resources.coins>=20){resources.coins-=20;factionRelations.tide+=12;}
+ else{toast("You do not have the required supplies.");return;}
+ toast(factionLabel(id)+" standing improved.");openFrontierCouncil();
+}
+function recruitFrontierMilitia(){
+ if(resources.coins<35||resources.food<3||resources.ore<2){toast("Recruitment requires 35 coins, 3 food and 2 ore.");return;}
+ resources.coins-=35;resources.food-=3;resources.ore-=2;
+ const f=frontierFactions.find(x=>x.id==="dawn");
+ for(let i=0;i<3;i++){const u=makeFactionUnit(f,player.position.x+rand(-3,3),player.position.z+rand(-3,3));playerMilitia.push(u);}
+ factionRelations.dawn+=8;toast("Three Dawnwarden guards have joined your expedition.");openFrontierCouncil();
+}
+function interactFrontierPolity(){
+ const t=frontierTerritoryAt(player.position.x,player.position.z);
+ if(t){
+  if(resources.coins<25||resources.food<2){toast("To influence this territory, bring 25 coins and 2 food.");return true;}
+  resources.coins-=25;resources.food-=2;
+  const id=Object.keys(t.influence).sort((a,b)=>t.influence[b]-t.influence[a])[0];
+  t.influence.dawn+=18; factionRelations.dawn+=3;
+  const leader=Object.keys(t.influence).sort((a,b)=>t.influence[b]-t.influence[a])[0];
+  if(t.influence.dawn>=55&&t.owner!=="dawn"){t.owner="dawn";toast(t.name+" now recognizes Dawnwarden protection.");}
+  else toast("You fund relief and diplomacy in "+t.name+". Dawnwarden influence rises.");
+  return true;
+ }
+ const settlement=frontierSettlements.find(s=>Math.hypot(s.x-player.position.x,s.z-player.position.z)<16);
+ if(settlement){
+  if(resources.food>=3){resources.food-=3;settlement.food+=9;settlement.pop=Math.min(18,settlement.pop+1);if(settlement.pop%2===0)growSettlementVisual(settlement);toast("You deliver provisions to "+settlement.name+". Its population and growth stores improve.");}
+  else toast(settlement.name+" needs food to grow. Bring 3 food to contribute.");
+  return true;
+ }
+ return false;
+}
+
+function updateFrontierAge(dt){
+ if(inCave){for(const m of regionMarkers)m.g.visible=false;for(const k of frontierKeeps)k.g.visible=false;for(const a of campaignArmies)a.units.forEach(u=>u.g.visible=false);return;}
+ for(const m of regionMarkers){
+  m.g.visible=true;
+  if(!m.found&&Math.hypot(player.position.x-m.r.x,player.position.z-m.r.z)<m.r.r){
+   m.found=true;discoveries.add(m.r.name);resources.coins+=22;addXP(75);
+   toast("Region charted: "+m.r.name+" — "+m.r.hint);
+  }
+  m.g.rotation.y+=dt*.12;
+ }
+ for(const k of frontierKeeps){k.g.visible=true;k.light.intensity=1.0+Math.sin(frontierClock*2+k.x)*.2;}
+ campaignClock+=dt;
+ if(campaignClock>48&&campaignArmies.length<6){
+  campaignClock=0;
+  const choices=[["dawn",185,-255,-245,255],["ash",-245,255,185,-255],["tide",405,-90,75,390]];
+  const c=choices[Math.floor(Math.random()*choices.length)];
+  spawnCampaignArmy(c[0],c[1],c[2],c[3],c[4]);
+ }
+ for(let i=campaignArmies.length-1;i>=0;i--){
+  const a=campaignArmies[i];a.age+=dt;
+  const dx=a.targetX-a.x,dz=a.targetZ-a.z,dist=Math.hypot(dx,dz);
+  if(dist<16){
+   a.raid=true;a.age+=dt*.4;
+   if(a.age>42){
+    const keep=frontierKeeps.reduce((best,k)=>Math.hypot(k.x-a.x,k.z-a.z)<Math.hypot(best.x-a.x,best.z-a.z)?k:best,frontierKeeps[0]);
+    if(keep.factionId!==a.factionId&&Math.random()<.38){keep.factionId=a.factionId;const banner=keep.g.children.find(o=>o.geometry?.type==="BoxGeometry"&&o.geometry.parameters.depth===1.7);if(banner)banner.material.color.setHex(a.faction.color);}
+    a.x=a.targetX;a.z=a.targetZ;a.targetX=keep.x+(Math.random()-.5)*70;a.targetZ=keep.z+(Math.random()-.5)*70;a.age=0;a.raid=false;
+   }
+  }else{
+   const speed=a.factionId==="tide"?2.0:1.55;
+   a.x+=dx/dist*speed*dt;a.z+=dz/dist*speed*dt;
+  }
+  a.g.position.set(a.x,heightAt(a.x,a.z),a.z);
+  a.units.forEach((u,j)=>{
+   if(!u.alive)return;
+   const ox=Math.cos(frontierClock*.8+j*2.1)*2.8,oz=Math.sin(frontierClock*.8+j*2.1)*2.8;
+   u.x=THREE.MathUtils.damp(u.x,a.x+ox,.8,dt);u.z=THREE.MathUtils.damp(u.z,a.z+oz,.8,dt);
+   u.g.position.set(u.x,heightAt(u.x,u.z),u.z);u.g.visible=true;u.g.rotation.y=Math.atan2(dx,dz);
+  });
+  if(a.age>210){a.units.forEach(u=>scene.remove(u.g));campaignArmies.splice(i,1);}
+ }
+}
+function interactFrontierAge(){
+ for(const m of regionMarkers){
+  if(Math.hypot(player.position.x-m.r.x,player.position.z-m.r.z)<13){
+   if(m.r.kind==="frost"){resources.ore+=2;resources.food+=1;toast("You gather frost-iron and hardy roots: +2 ore, +1 food.");}
+   else if(m.r.kind==="ember"){resources.ore+=3;resources.coins+=8;toast("You mine ember-iron: +3 ore, +8 coins.");}
+   else if(m.r.kind==="verdant"){resources.herbs+=4;resources.food+=2;toast("The green basin yields +4 herbs and +2 food.");}
+   else{resources.crystal+=2;resources.herbs+=1;toast("Glasswater reveals +2 aether crystal and +1 herb.");}
+   return true;
+  }
+ }
+ for(const a of campaignArmies){
+  if(Math.hypot(player.position.x-a.x,player.position.z-a.z)<10){
+   if(a.factionId==="dawn"&&resources.food>=1){resources.food--;resources.coins+=18;addXP(30);toast("You supply the marching Dawnwardens: +18 coins, +30 XP.");}
+   else if(a.factionId==="ash"&&resources.ore>=1){resources.ore--;resources.coins+=24;toast("The Ashen column buys your ore for 24 coins.");}
+   else if(a.factionId==="tide"){resources.coins+=12;toast("Tidemarch scouts pay 12 coins for your regional observations.");}
+   else toast(a.faction.name+" column: "+(a.raid?"The soldiers are preparing to contest a nearby stronghold.":"A field campaign is underway."));
+   return true;
+  }
+ }
+ for(const k of frontierKeeps){
+  if(Math.hypot(player.position.x-k.x,player.position.z-k.z)<15){
+   if(k.factionId==="dawn"&&resources.food>=2){resources.food-=2;resources.coins+=30;addXP(45);toast(k.name+" provisions accepted: +30 coins, +45 XP.");}
+   else if(k.factionId==="ash"&&resources.ore>=2){resources.ore-=2;resources.coins+=35;toast(k.name+" purchases your ore: +35 coins.");}
+   else if(k.factionId==="tide"){resources.coins+=15;toast("The bastion's mapmakers pay 15 coins for your discoveries.");}
+   else toast(k.name+" is held by the "+frontierFactions.find(f=>f.id===k.factionId).name+". Bring supplies to earn their favor.");
+   return true;
+  }
+ }
+ // The Sunken Watch has a traversable inner hall connected to the existing dungeon interior.
+ if(Math.hypot(player.position.x-185,player.position.z+255)<11){
+  if(!discoveries.has("The Sunken Watch Inner Hall")){discoveries.add("The Sunken Watch Inner Hall");toast("You find a stair beneath the watchfort. The inner hall descends into the Echoing Depths.");}
+  enterCave();return true;
+ }
+ // Ancient sealed hall: a one-time relic chamber reached through a discovered ruin.
+ if(Math.hypot(player.position.x+410,player.position.z+115)<11){
+  if(!discoveries.has("Vault of the First Cartographers")){
+   discoveries.add("Vault of the First Cartographers");resources.crystal+=5;resources.coins+=90;resources.ore+=4;addXP(260);
+   toast("The Windcarved Circle opens its hidden vault: +5 crystal, +4 ore, +90 coins and 260 XP.");
+  }else toast("The cartographers' vault has been emptied. Its runes still glow.");
+  return true;
+ }
+ return false;
+}
+
+
+/* ================= THE UNTAMED REALMS: WORLDROOT EXPEDITION ================= */
+const worldrootState={seals:["Frostbound Seal","Drowned Seal","Verdant Seal"],opened:false};
+const worldrootSites=[
+ {name:"Frostbound Reliquary",title:"The Breath Beneath Ice",x:-430,z:35,kind:"frost",clue:"A frozen bell rings only when the mountain wind turns.",riddle:"I have no lungs, yet I can sing through the mountain. What am I?",answer:"wind",choices:[["wind","The mountain wind"],["fire","A buried flame"],["stone","A falling stone"]]},
+ {name:"Drowned Observatory",title:"The Eye Below the Water",x:420,z:115,kind:"water",clue:"An ancient lens watches the stars from beneath the falls.",riddle:"I guide sailors at night, but I am not a lantern. What am I?",answer:"star",choices:[["moon","The moon"],["star","A star"],["wave","A wave"]]},
+ {name:"Verdant Heart Shrine",title:"The Root That Remembers",x:-35,z:420,kind:"root",clue:"A living root coils around a stone older than the forest.",riddle:"The more of me a forest shares, the stronger it becomes. What am I?",answer:"memory",choices:[["gold","Gold"],["memory","Memory"],["silence","Silence"]]}
+];
+const worldrootMeshes=[];
+const worldrootRelics=[];
+function adventureMat(color,rough=.8,metal=0,emissive=0){
+ return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal,emissive,emissiveIntensity:emissive?0.45:0});
+}
+function buildRootShrine(site,index){
+ const g=new THREE.Group();g.position.set(site.x,heightAt(site.x,site.z),site.z);scene.add(g);
+ const rock=adventureMat(0x5d625b,.96),dark=adventureMat(0x343c38,.9),rune=adventureMat(index===0?0x8bd9e8:index===1?0x5bc7d1:0x8edb83,.3,.18,0x246d66);
+ const base=new THREE.Mesh(new THREE.CylinderGeometry(7.2,8.8,1.5,12),rock);base.position.y=.6;base.castShadow=true;base.receiveShadow=true;g.add(base);
+ const inner=new THREE.Mesh(new THREE.CylinderGeometry(4.7,5.3,.35,12),dark);inner.position.y=1.5;g.add(inner);
+ for(let n=0;n<7;n++){
+  const a=n*Math.PI*2/7,rad=5.6;
+  const pillar=new THREE.Mesh(new THREE.BoxGeometry(1.1,5.8+Math.sin(n*3+index)*.8,1.15),rock);
+  pillar.position.set(Math.cos(a)*rad,3.5,Math.sin(a)*rad);pillar.rotation.z=Math.sin(n*2)*.08;pillar.rotation.y=-a;
+  pillar.castShadow=true;g.add(pillar);
+  const runeBand=new THREE.Mesh(new THREE.BoxGeometry(1.14,.13,1.2),rune);runeBand.position.copy(pillar.position);runeBand.position.y+=1.1;g.add(runeBand);
+ }
+ const obelisk=new THREE.Mesh(new THREE.CylinderGeometry(.5,.95,4.5,7),dark);obelisk.position.y=3.1;obelisk.castShadow=true;g.add(obelisk);
+ const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(1.15,1),rune);crystal.position.y=5.8;crystal.castShadow=true;g.add(crystal);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(2.4,.11,8,48),rune);ring.rotation.x=Math.PI/2;ring.position.y=1.8;g.add(ring);
+ const light=new THREE.PointLight(index===0?0x8bd9e8:index===1?0x65dce6:0x8bdf86,1.1,22);light.position.y=4;g.add(light);
+ // Fallen masonry and mossy boulders make the shrine feel excavated rather than freshly built.
+ for(let n=0;n<10;n++){
+  const a=n*2.4,rad=8+Math.sin(n*4)*1.5;
+  const b=new THREE.Mesh(new THREE.DodecahedronGeometry(1.1+Math.random()*.9,0),rock);
+  b.position.set(Math.cos(a)*rad,.55,Math.sin(a)*rad);b.rotation.set(Math.random(),Math.random(),Math.random());b.scale.y=.55;b.castShadow=true;b.receiveShadow=true;g.add(b);
+ }
+ worldrootMeshes.push({g,light,crystal,ring,site,index});
+}
+worldrootSites.forEach(buildRootShrine);
+
+function buildWorldroot(){
+ const g=new THREE.Group();g.position.set(0,heightAt(0,-475),-475);scene.add(g);
+ const bark=adventureMat(0x493729,.98),barkLight=adventureMat(0x69503a,.94),leaf=adventureMat(0x244d36,.92),leaf2=adventureMat(0x386746,.9),glow=adventureMat(0x72d5a5,.25,.1,0x237a55);
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(5.5,11,36,16,5),bark);trunk.position.y=18;trunk.castShadow=true;trunk.receiveShadow=true;g.add(trunk);
+ for(let i=0;i<9;i++){
+  const a=i*Math.PI*2/9;
+  const branch=new THREE.Mesh(new THREE.CylinderGeometry(.7,2.2,23,9),barkLight);
+  branch.position.set(Math.cos(a)*7,25+Math.sin(i*2)*3,Math.sin(a)*7);
+  branch.rotation.z=Math.cos(a)*.75;branch.rotation.x=Math.sin(a)*.75;branch.castShadow=true;g.add(branch);
+  const canopy=new THREE.Mesh(new THREE.IcosahedronGeometry(11+Math.sin(i*7)*2,2),i%2?leaf:leaf2);
+  canopy.position.set(Math.cos(a)*15,37+Math.sin(i*3)*4,Math.sin(a)*15);canopy.scale.set(1.15,.72,1.05);canopy.castShadow=true;g.add(canopy);
+ }
+ const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(17,2),leaf);crown.position.y=45;crown.scale.set(1.1,.75,1.05);crown.castShadow=true;g.add(crown);
+ // Massive exposed roots radiate across the ground.
+ for(let i=0;i<12;i++){
+  const a=i*Math.PI*2/12,curve=new THREE.CatmullRomCurve3([
+   new THREE.Vector3(Math.cos(a)*4,.8,Math.sin(a)*4),
+   new THREE.Vector3(Math.cos(a)*12,1.4,Math.sin(a)*12),
+   new THREE.Vector3(Math.cos(a)*25,.5,Math.sin(a)*25),
+   new THREE.Vector3(Math.cos(a)*38,.1,Math.sin(a)*38)
+  ]);
+  const root=new THREE.Mesh(new THREE.TubeGeometry(curve,28,1.15-i*.045,8,false),bark);root.castShadow=true;root.receiveShadow=true;g.add(root);
+ }
+ // Ancient root-steps spiral around the trunk toward the high canopy.
+ const stepMat=adventureMat(0x5a4935,.98),runeStep=adventureMat(0x78c7a1,.35,.2,0x245b42);
+ for(let i=0;i<34;i++){
+  const a=i*.48,rad=10.5+(i/34)*2.8,y=1.1+i*.92;
+  const ledge=new THREE.Mesh(new THREE.BoxGeometry(3.2,.42,2.2),stepMat);
+  ledge.position.set(Math.cos(a)*rad,y,Math.sin(a)*rad);ledge.rotation.y=-a;ledge.rotation.z=.035*Math.sin(i);ledge.castShadow=true;ledge.receiveShadow=true;g.add(ledge);
+  if(i%4===0){
+   const marker=new THREE.Mesh(new THREE.OctahedronGeometry(.28,0),runeStep);
+   marker.position.set(Math.cos(a)*rad,y+.48,Math.sin(a)*rad);g.add(marker);
+  }
+ }
+ // A sealed arch sits in the tree's hollow.
+ const archMat=adventureMat(0x596b60,.42,.45,0x143b31);
+ for(const side of [-1,1]){
+  const pillar=new THREE.Mesh(new THREE.CylinderGeometry(.75,1.15,9,9),archMat);pillar.position.set(side*5,4.5,9);pillar.castShadow=true;g.add(pillar);
+ }
+ const lintel=new THREE.Mesh(new THREE.BoxGeometry(12,1.6,2),archMat);lintel.position.set(0,9,9);g.add(lintel);
+ const portal=new THREE.Mesh(new THREE.CircleGeometry(4.3,48),new THREE.MeshBasicMaterial({color:0x143b31,transparent:true,opacity:.92,side:THREE.DoubleSide}));
+ portal.position.set(0,4.6,8.85);g.add(portal);
+ const portalRing=new THREE.Mesh(new THREE.TorusGeometry(4.6,.22,12,64),glow);portalRing.position.set(0,4.6,8.65);g.add(portalRing);
+ const light=new THREE.PointLight(0x62dba0,0,38);light.position.set(0,5,12);g.add(light);
+ worldrootMeshes.push({g,light,portalRing,site:{name:"The Worldroot",x:0,z:-475},root:true});
+ return g;
+}
+const worldrootTree=buildWorldroot();
+
+// Small discoveries lead the player toward the ancient roots: tracks, broken camp gear,
+// abandoned field notes and collectible fragments. Each is a real object in the world.
+const adventureFinds=[];
+function createAdventureFind(x,z,type,name){
+ const g=new THREE.Group();g.position.set(x,heightAt(x,z),z);scene.add(g);
+ const stone=adventureMat(0x77786f,.96),metal=adventureMat(0x9a8864,.48,.55),glow=adventureMat(0x76d9c4,.22,.2,0x277b67);
+ if(type==="relic"){
+  const plinth=new THREE.Mesh(new THREE.CylinderGeometry(.8,1.1,.6,8),stone);plinth.position.y=.3;g.add(plinth);
+  const shard=new THREE.Mesh(new THREE.OctahedronGeometry(.8,1),glow);shard.position.y=1.35;shard.rotation.z=.25;g.add(shard);
+ }else if(type==="journal"){
+  const book=new THREE.Mesh(new THREE.BoxGeometry(1.15,.22,.85),metal);book.position.y=.35;book.rotation.z=-.15;g.add(book);
+  const page=new THREE.Mesh(new THREE.BoxGeometry(1,.035,.72),adventureMat(0xd4c49b,1));page.position.y=.48;g.add(page);
+ }else{
+  const bones=adventureMat(0xb6ad91,.98);
+  for(let i=0;i<3;i++){const bone=new THREE.Mesh(new THREE.CylinderGeometry(.13,.17,2.4,7),bones);bone.position.set(i*.55,.18,0);bone.rotation.z=Math.PI/2;g.add(bone);}
+  const skull=new THREE.Mesh(new THREE.SphereGeometry(.48,10,8),bones);skull.position.set(1.5,.35,.25);g.add(skull);
+ }
+ adventureFinds.push({g,x,z,type,name,found:false,phase:Math.random()*6});
+}
+createAdventureFind(-315,-180,"journal","Explorer's Field Notes");
+createAdventureFind(300,315,"relic","Amber Root Shard");
+createAdventureFind(145,-410,"bones","The Colossus Remains");
+createAdventureFind(-180,270,"relic","Forgotten Aether Fragment");
+createAdventureFind(455,-285,"journal","Tidemarch Star Chart");
+
+function updateAdventure(dt){
+ for(const item of adventureFinds){
+  if(item.found)continue;
+  item.phase+=dt;item.g.rotation.y+=dt*.18;
+  item.g.position.y=heightAt(item.x,item.z)+.15+Math.sin(item.phase*1.4)*.12;
+ }
+ for(const m of worldrootMeshes){
+  if(m.light)m.light.intensity=m.root?(worldrootState.opened?2.6:0):.9+Math.sin(frontierClock*1.7+m.index)*.25;
+  if(m.crystal)m.crystal.rotation.y+=dt*.3;
+  if(m.ring)m.ring.rotation.z+=dt*.18;
+ }
+ const unlocked=worldrootSites.every(s=>discoveries.has("Worldroot Seal: "+s.name));
+ if(unlocked&&!worldrootState.opened){
+  worldrootState.opened=true;discoveries.add("The Worldroot Gate");
+  const root=worldrootMeshes.find(m=>m.root);if(root){root.light.intensity=2.6;root.portalRing.material.emissiveIntensity=1.3;}
+  toast("THE WORLDROOT AWAKENS. A new path lies beneath the ancient tree.");
+ }
+}
+function openAdventureJournal(){
+ const seals=worldrootSites.map(s=>`<p>${discoveries.has("Worldroot Seal: "+s.name)?"✓":"○"} <b>${s.name}</b> — ${s.clue}</p>`).join("");
+ const finds=adventureFinds.map(f=>`<p>${f.found?"✓":"○"} ${f.name}</p>`).join("");
+ openCustom("Explorer's Journal",`<p><b>The Worldroot Expedition</b></p><p>Old maps speak of a colossal tree whose roots pass beneath every region. Three shrines guard the way below.</p><h3>Ancient seals</h3>${seals}<p><b>Gate:</b> ${worldrootState.opened?"Awakened":"Dormant — find all three seals."}</p><h3>Field discoveries</h3>${finds}<p>Explore the landscape, look for unusual structures and press E when close to something interesting.</p>`);
+}
+function solveShrinePuzzle(index,answer){
+ const site=worldrootSites[index];if(!site)return;
+ const key="Worldroot Seal: "+site.name;
+ if(discoveries.has(key)){closeMenu();return;}
+ if(answer!==site.answer){
+  toast("The shrine's runes dim. Listen again to the old clue.");
+  openCustom(site.name,`<p>${site.riddle}</p><p><i>${site.clue}</i></p>${site.choices.map(c=>`<button onclick="solveShrinePuzzle(${index},'${c[0]}')">${c[1]}</button>`).join("")}`);
+  return;
+ }
+ discoveries.add(key);resources.crystal+=2;resources.herbs+=2;addXP(180);
+ closeMenu();toast("Ancient trial solved: "+site.title+" · +2 crystal, +2 herbs, +180 XP.");
+ updateAdventure(0);
+}
+window.solveShrinePuzzle=solveShrinePuzzle;
+function interactAdventure(){
+ for(let i=0;i<worldrootSites.length;i++){
+  const site=worldrootSites[i];
+  if(Math.hypot(player.position.x-site.x,player.position.z-site.z)<13){
+   const key="Worldroot Seal: "+site.name;
+   if(discoveries.has(key)){toast(site.title+" is quiet now. Its seal has already been claimed.");return true;}
+   openCustom(site.name,`<p><b>Ancient trial</b></p><p>${site.riddle}</p><p><i>${site.clue}</i></p>${site.choices.map(c=>`<button onclick="solveShrinePuzzle(${i},'${c[0]}')">${c[1]}</button>`).join("")}`);
+   return true;
+  }
+ }
+ if(Math.hypot(player.position.x,player.position.z+475)<19){
+  if(!worldrootState.opened){toast("The Worldroot Gate is sealed. Three ancient shrines still hold its power.");openAdventureJournal();}
+  else if(!discoveries.has("Worldroot Heart")){
+   discoveries.add("Worldroot Heart");resources.crystal+=12;resources.coins+=120;addXP(650);
+   inventory.crystalCharm=true;player.userData.speed=(player.userData.speed||0)+1.5;
+   toast("You claim the Heart of the Worldroot: +12 crystal, +120 coins, +650 XP. The Aether charm awakens!");
+  }else toast("The Worldroot Heart has been claimed. Its roots continue to pulse with life.");
+  return true;
+ }
+ for(const item of adventureFinds){
+  if(!item.found&&Math.hypot(player.position.x-item.x,player.position.z-item.z)<8){
+   item.found=true;item.g.visible=false;discoveries.add(item.name);
+   if(item.type==="relic"){resources.crystal+=2;resources.coins+=18;addXP(90);toast("Relic recovered: "+item.name+" · +2 crystal, +18 coins, +90 XP.");}
+   else if(item.type==="journal"){resources.coins+=12;addXP(65);toast("You study "+item.name+". The notes reveal a forgotten route. +12 coins, +65 XP.");}
+   else{resources.ore+=4;addXP(110);toast("The colossal remains yield 4 rare ore and 110 XP.");}
+   return true;
+  }
+ }
+ return false;
+}
+/* ================= END THE UNTAMED REALMS ================= */
+
+function updateDiscoveries(){
+ if(inCave)return;
+ for(const l of landmarks){
+  if(!l.found&&Math.hypot(player.position.x-l.x,player.position.z-l.z)<27){
+   l.found=true;discoveries.add(l.name);resources.coins+=20;resources.crystal+=l.kind==="shrine"?2:0;addXP(90);toast("Discovered: "+l.name+" · +20 coins");
+  }
+ }
+}
+let foodWebClock=0,settlementClock=0;
+function updateFoodWeb(dt){
+ foodWebClock+=dt;
+ for(const predator of wildlife){
+  if(predator.type!=="fox"||predator.huntCooldown>0||predator.fear>0)continue;
+  let prey=null,best=17;
+  for(const a of wildlife){if(a.type!=="rabbit"||a.g.visible===false||a.dead)continue;const d=Math.hypot(a.x-predator.x,a.z-predator.z);if(d<best){best=d;prey=a}}
+  if(prey){
+   predator.state="hunt";predator.heading=Math.atan2(prey.x-predator.x,prey.z-predator.z);
+   predator.x+=Math.sin(predator.heading)*predator.speed*1.25*dt;predator.z+=Math.cos(predator.heading)*predator.speed*1.25*dt;
+   if(best<1.8){prey.dead=true;prey.g.visible=false;scene.remove(prey.g);predator.huntCooldown=34;predator.state="eat";predator.stateTime=5;}
+  }
+ }
+ // Small, slow births keep herds alive without allowing runaway population growth.
+ if(foodWebClock>48){foodWebClock=0;
+  const living=wildlife.filter(a=>!a.dead);
+  for(const type of ["deer","rabbit"]){
+   const group=living.filter(a=>a.type===type);
+   if(group.length<18&&group.length>=3&&Math.random()<.65){const parent=group[Math.floor(Math.random()*group.length)];const baby=makeWildAnimal(type,parent.x+rand(-3,3),parent.z+rand(-3,3));baby.speed*=.68;baby.g.scale.setScalar(.62);baby.state="rest";baby.stateTime=12;}
+  }
+ }
+}
+function updateVillagerLife(dt){
+ settlementClock+=dt;
+ for(let i=0;i<npcs.length;i++){
+  const n=npcs[i];if(!n.homeX){n.homeX=n.x;n.homeZ=n.z;n.workPhase=rand(0,Math.PI*2)}
+  n.workPhase+=dt*(.25+(i%3)*.08);
+  const phase=(day%1)*24+clock*24;
+  let ax=0,az=0,activity="working";
+  if(phase<6||phase>21){ax=n.homeX;az=n.homeZ;activity="sleeping"}
+  else if(phase<9){ax=n.homeX+Math.sin(n.workPhase)*4;az=n.homeZ+Math.cos(n.workPhase)*4;activity="eating"}
+  else if(i%3===0){ax=-35+Math.sin(n.workPhase*.5)*12;az=-34+Math.cos(n.workPhase*.5)*12;activity="working"}
+  else if(i%3===1){ax=-15+Math.sin(n.workPhase*.35)*15;az=-65+Math.cos(n.workPhase*.35)*12;activity="farming"}
+  else{ax=-47+Math.sin(n.workPhase*.3)*18;az=-25+Math.cos(n.workPhase*.3)*18;activity="patrolling"}
+  n.x=THREE.MathUtils.damp(n.x,ax,1.3,dt);n.z=THREE.MathUtils.damp(n.z,az,1.3,dt);
+  n.g.position.set(n.x,inCave?-4:heightAt(n.x,n.z),n.z);
+  n.g.rotation.y=Math.atan2(ax-n.x,az-n.z);
+  n.activity=activity;
+ }
+}
+// The settlement gradually grows as its residents gather materials and finish projects.
+const settlementProjects=[];
+let settlementBuildIndex=0;
+function buildSettlementProject(){
+ if(settlementBuildIndex>=5)return;
+ const plans=[
+  {name:"Timber Storehouse",x:-58,z:-53,type:"store"},
+  {name:"Market Stall",x:-10,z:-18,type:"market"},
+  {name:"Carpenter's Yard",x:-64,z:-12,type:"yard"},
+  {name:"Watchtower",x:-5,z:-66,type:"tower"},
+  {name:"Village Barn",x:-70,z:-38,type:"barn"}
+ ];
+ const p=plans[settlementBuildIndex++],g=new THREE.Group();
+ const wood=mat(0x755337,.94),roof=mat(0x49352b,.98),stone=mat(0x77756b,.98);
+ if(p.type==="tower"){
+  makeMesh(new THREE.CylinderGeometry(1.2,1.8,8,8),stone,0,4,0,g);
+  makeMesh(new THREE.ConeGeometry(2.4,2.6,8),roof,0,9.2,0,g);
+  makeMesh(new THREE.BoxGeometry(3.8,.35,3.8),wood,0,7.3,0,g);
+ }else if(p.type==="market"){
+  makeMesh(new THREE.BoxGeometry(5,.25,3),wood,0,1.5,0,g);
+  for(const x of [-2.1,2.1])for(const z of [-1.1,1.1])makeMesh(new THREE.CylinderGeometry(.09,.12,3,6),wood,x,1.5,z,g);
+  makeMesh(new THREE.BoxGeometry(5.7,.18,3.7),mat(0x8c4936),0,3.1,0,g);
+ }else{
+  makeMesh(new THREE.BoxGeometry(6,3.3,5),wood,0,1.65,0,g);
+  const r=makeMesh(new THREE.ConeGeometry(4.5,2.4,4),roof,0,4.4,0,g);r.rotation.y=Math.PI/4;
+  makeMesh(new THREE.BoxGeometry(1.3,1.8,.14),mat(0x38291e),0,.9,2.56,g);
+ }
+ g.position.set(p.x,heightAt(p.x,p.z),p.z);g.scale.setScalar(.08);scene.add(g);
+ settlementProjects.push({g,p,progress:0,name:p.name});
+ toast("The villagers have begun building: "+p.name);
+}
+function updateSettlementGrowth(dt){
+ settlementClock+=dt;
+ if(settlementClock>72 && settlementBuildIndex<5){
+  settlementClock=0;buildSettlementProject();
+ }
+ for(const project of settlementProjects){
+  if(project.progress<1){
+   project.progress=Math.min(1,project.progress+dt*.22);
+   const s=.08+.92*(project.progress*project.progress*(3-2*project.progress));
+   project.g.scale.setScalar(s);
+  }
+ }
+}
+
+// Giant creatures migrate between broad ranges, with slow footfalls and subtle body sway.
+function updateColossi(dt){
+ for(const beast of colossi){
+  beast.phase+=dt;
+  beast.turn-=dt;
+  if(beast.turn<=0){
+   beast.turn=rand(12,24);
+   beast.heading+=rand(-1.1,1.1);
+  }
+  const pace=beast.speed*(Math.sin(beast.phase*.7)>.2?1:.45);
+  beast.x+=Math.sin(beast.heading)*pace*dt;
+  beast.z+=Math.cos(beast.heading)*pace*dt;
+  if(Math.abs(beast.x)>490||Math.abs(beast.z)>490)beast.heading+=Math.PI*.8;
+  beast.g.position.set(beast.x,heightAt(beast.x,beast.z),beast.z);
+  beast.g.rotation.y=beast.heading;
+  beast.g.rotation.z=Math.sin(beast.phase*1.3)*.018;
+  beast.g.position.y+=Math.sin(beast.phase*2.1)*.07;
+  for(let i=0;i<beast.legs.length;i++)beast.legs[i].rotation.x=Math.sin(beast.phase*1.8+i*Math.PI)*.08;
+ }
+}
+function updateSeason(dt){
+ const next=Math.floor((day-1)/3)%4;
+ if(next!==seasonIndex){seasonIndex=next;currentSeason=seasonNames[next];seasonalParticles.material.color.setHex(seasonColors[next]);
+  if(next===3)weather=Math.random()<.65?"Snow":"Mist";
+  toast(currentSeason+" has arrived in Aetherfall.");
+ }
+ seasonalParticles.visible=!inCave&&(currentSeason==="Autumn"||currentSeason==="Winter"||currentSeason==="Spring");
+ seasonalParticles.position.set(player.position.x,0,player.position.z);
+ const p=seasonalGeo.attributes.position;
+ for(let i=0;i<260;i++){
+  p.array[i*3]+=Math.sin(performance.now()*.0004+i)*dt*(currentSeason==="Winter"?1.2:.45);
+  p.array[i*3+1]-=dt*(currentSeason==="Winter"?1.5:currentSeason==="Autumn"?2.4:.6);
+  p.array[i*3+2]+=Math.cos(performance.now()*.0003+i)*dt*.35;
+  if(p.array[i*3+1]<0){p.array[i*3]=rand(-45,45);p.array[i*3+1]=rand(18,30);p.array[i*3+2]=rand(-45,45)}
+ }
+ p.needsUpdate=true;
+ if(currentSeason==="Winter"&&weather==="Clear skies"&&Math.random()<dt*.025)weather="Snow";
+ if(currentSeason!=="Winter"&&weather==="Snow")weather="Clear skies";
+}
+function updateLivingRealms(dt){
+ for(const n of npcs)n.g.visible=!inCave;
+ if(inCave)return;
+ updateFoodWeb(dt);updateVillagerLife(dt);updateSettlementGrowth(dt);updateColossi(dt);updateDiscoveries();updateSeason(dt);
+ for(const a of wildlife){if(a.dead)continue;if(a.huntCooldown>0)a.huntCooldown=Math.max(0,a.huntCooldown-dt);}
+}
+
+/* Dynamic sky, day/night, clouds and weather */
+const clouds=[];
+for(let i=0;i<18;i++){
+ const g=new THREE.Group();
+ for(let j=0;j<5;j++)makeMesh(new THREE.SphereGeometry(rand(5,10),8,7),new THREE.MeshStandardMaterial({color:0xf0f2ef,roughness:1,transparent:true,opacity:.68}),rand(-10,10),rand(-2,2),rand(-5,5),g);
+ g.position.set(rand(-500,500),rand(85,125),rand(-500,500));scene.add(g);
+ clouds.push(g);
+}
+/* Subtle atmospheric motes: fireflies, pollen and drifting aether */
+const moteCount=420,motePositions=new Float32Array(moteCount*3),motePhases=new Float32Array(moteCount);
+for(let i=0;i<moteCount;i++){
+ motePositions[i*3]=rand(-85,85);
+ motePositions[i*3+1]=rand(1,22);
+ motePositions[i*3+2]=rand(-85,85);
+ motePhases[i]=rand(0,Math.PI*2);
+}
+const moteGeo=new THREE.BufferGeometry();
+moteGeo.setAttribute("position",new THREE.BufferAttribute(motePositions,3));
+const moteMat=new THREE.PointsMaterial({color:0xc8f4d1,size:.22,transparent:true,opacity:.62,depthWrite:false,blending:THREE.AdditiveBlending});
+const motes=new THREE.Points(moteGeo,moteMat);scene.add(motes);
+const rainCount=900,rainPositions=new Float32Array(rainCount*3);
+for(let i=0;i<rainCount;i++){
+ rainPositions[i*3]=rand(-90,90);rainPositions[i*3+1]=rand(0,55);rainPositions[i*3+2]=rand(-90,90);
+}
+const rainGeo=new THREE.BufferGeometry();rainGeo.setAttribute("position",new THREE.BufferAttribute(rainPositions,3));
+const rainMat=new THREE.PointsMaterial({color:0xa9cbd8,size:.12,transparent:true,opacity:0,depthWrite:false});
+const rain=new THREE.Points(rainGeo,rainMat);scene.add(rain);
+
+function updateWorld(dt){
+ updateWildlife(dt);
+ if(caveGroup.userData.ecosystem){
+  const eco=caveGroup.userData.ecosystem;
+  for(const f of eco.caveFungi){f.phase=(f.phase||0)+dt;f.glow.intensity=.28+Math.sin(f.phase*1.7)*.12;}
+  const sp=eco.spores.geometry.attributes.position;
+  for(let i=0;i<sp.count;i++){sp.array[i*3+1]+=.08*dt;if(sp.array[i*3+1]>8)sp.array[i*3+1]=-3;}
+  sp.needsUpdate=true;
+ }
+ clock+=dt*.008;
+ if(clock>=1){
+  clock=0;day++;
+  weather=Math.random()<.2?"Rain":Math.random()<.18?"Mist":"Clear skies";
+ }
+ daylight=.12+.88*Math.max(0,Math.sin(clock*Math.PI*2-Math.PI/2));
+ sun.intensity=.35+daylight*2.8;
+ hemi.intensity=.45+daylight*1.5;
+ sun.position.set(-100+Math.cos(clock*6.28)*120,40+daylight*180,100);
+ const sky=new THREE.Color().setRGB(.1+daylight*.5,.14+daylight*.53,.2+daylight*.5);
+ if(!inCave){scene.background.copy(sky);scene.fog.color.copy(sky)}
+ for(let c of clouds){c.position.x+=dt*1.1;if(c.position.x>560)c.position.x=-560}
+ river.position.y=Math.sin(performance.now()*.001)*.05;
+ updateLivingRealms(dt);
+ for(let e of objects){
+  if(e.alive&&e.type==="crystal")e.mesh.rotation.y+=dt*.2;
+  if(e.alive&&e.type==="tree"){
+   e.windPhase+=dt*.7;
+   e.mesh.rotation.z=e.windBase+Math.sin(e.windPhase+clock*9)*.018;
+   e.mesh.rotation.x=Math.cos(e.windPhase*.8+clock*7)*.012;
+  }
+ }
+ const mp=moteGeo.attributes.position;
+ for(let i=0;i<moteCount;i++){
+  const phase=motePhases[i];
+  mp.array[i*3]+=Math.sin(clock*8+phase)*dt*.22;
+  mp.array[i*3+1]+=(.15+Math.sin(clock*5+phase)*.08)*dt;
+  mp.array[i*3+2]+=Math.cos(clock*7+phase)*dt*.18;
+  if(mp.array[i*3+1]>24)mp.array[i*3+1]=1;
+ }
+ mp.needsUpdate=true;
+ motes.position.set(player.position.x,player.position.y-1,player.position.z);
+ motes.visible=!inCave&&daylight<.65;
+ const rp=rainGeo.attributes.position;
+ rainMat.opacity=(weather==="Rain"||weather==="Snow")?.48:0;
+ rainMat.color.setHex(weather==="Snow"?0xe5f3ff:0xa9cbd8);
+ rain.visible=!inCave&&(weather==="Rain"||weather==="Snow");
+ for(let i=0;i<rainCount;i++){
+  rp.array[i*3]+=(Math.sin(clock*4)*2)*dt;
+  rp.array[i*3+1]-=dt*(weather==="Snow"?7:32);
+  rp.array[i*3+2]+=dt*7;
+  if(rp.array[i*3+1]<0){rp.array[i*3]=rand(-90,90);rp.array[i*3+1]=55;rp.array[i*3+2]=rand(-90,90)}
+ }
+ rp.needsUpdate=true;rain.position.set(player.position.x,player.position.y,player.position.z);
+ portalRing.rotation.z+=dt*.35;
+ portalLight.intensity=15+Math.sin(performance.now()*.002)*4;
+ updateFarms(dt);
+}
+function updateUI(){
+ document.getElementById("hp").style.width=100*health/maxHealth+"%";
+ document.getElementById("stamina").style.width=stamina+"%";
+ document.getElementById("xp").style.width=100*xp/(level*100)+"%";
+ document.getElementById("level").textContent="Level "+level+" · "+(level<3?"Wanderer":level<6?"Pathfinder":"Aetherbound");
+ document.getElementById("resources").innerHTML=Object.entries(resources).map(([k,v])=>k+": <b>"+v+"</b>").join(" · ");
+ document.getElementById("quest").textContent=[
+  "Gather 5 wood and 3 stone to begin your settlement.",
+  "Build your first camp using the Build menu.",
+  "Speak with one of the villagers.",
+  "Explore the Echoing Depths and find its treasure.",
+  "Defeat an ancient guardian.",
+  "The wild is awakening. Defeat the remaining guardians!"
+ ][Math.min(questStage,5)];
+ document.getElementById("discoveries").textContent=[...discoveries].join(" · ")||"None yet";
+ document.getElementById("location").textContent=inCave?"Echoing Depths":regionAt(player.position.x,player.position.z);
+ document.getElementById("weather").textContent="Day "+day+" · "+currentSeason+" · "+weather+" · "+(daylight<.25?"Night":daylight<.55?"Dusk / Dawn":"Daylight");
+ const boss=enemies.find(e=>e.boss&&!e.dead&&e.aggro);
+ document.getElementById("bossUI").style.display=boss?"block":"none";
+ if(boss){document.getElementById("bossname").textContent=boss.type;document.getElementById("bossfill").style.width=100*boss.hp/boss.maxHp+"%"}
+ const mc=document.getElementById("mini"),c=mc.getContext("2d");
+ c.clearRect(0,0,190,100);c.fillStyle="#456c47";c.fillRect(0,0,190,100);
+ c.fillStyle="#397e96";c.fillRect(65,0,3,100);
+ for(let o of objects){if(o.alive){c.fillStyle=o.type==="tree"?"#24432d":o.type==="rock"?"#999":"#a7d7b1";c.fillRect((o.x+550)/1100*190,(o.z+550)/1100*100,1.3,1.3)}}
+ c.fillStyle="#d5b76b";for(const l of landmarks){if(l.found){c.fillRect((l.x+550)/1100*190-2,(l.z+550)/1100*100-2,4,4)}}
+ c.fillStyle="#f5d27a";c.beginPath();c.arc((player.position.x+550)/1100*190,(player.position.z+550)/1100*100,3,0,7);c.fill();
+}
+function respawn(){health=maxHealth;leaveCave();player.position.set(0,heightAt(0,0),0);invulnerable=2;closeMenu();toast("You awaken near the village.")}
+window.respawn=respawn;
+
+/* Main loop */
+let previous=performance.now();
+function animate(now){
+ requestAnimationFrame(animate);
+ const dt=Math.min((now-previous)/1000,.04);previous=now;
+ if(materials.water.normalMap){
+  materials.water.normalMap.offset.x=(materials.water.normalMap.offset.x+dt*.018)%1;
+  materials.water.normalMap.offset.y=(materials.water.normalMap.offset.y+dt*.011)%1;
+ }
+ if(avatarMixer)avatarMixer.update(dt);
+ if(!modalOpen){
+  move(dt);
+  if(inCave)updateCaveEnemies(dt);else updateEnemies(dt);
+  updateWorld(dt);
+  updateTravel(dt);
+  if(invulnerable>0)invulnerable-=dt;
+  if(attackCooldown>0)attackCooldown-=dt;
+  if(abilityCooldown>0)abilityCooldown-=dt;
+  if(dodgeCooldown>0)dodgeCooldown-=dt;
+  if(health<=0){
+   health=0;
+   openCustom("Your journey pauses",`<p>The wilderness has overcome you. Your discoveries remain.</p><button onclick="respawn()">Return to the village</button>`);
+  }
+ }
+ updateCamera();updateUI();
+ if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)document.getElementById("toast").style.opacity=0}
+ try{
+  if(composer)composer.render();else renderer.render(scene,camera);
+  window.__aetherfallBooted=true;
+  if(window.__aetherfallHideFallback)window.__aetherfallHideFallback();
+  const loading=document.getElementById("startupLoading");if(loading)loading.style.display="none";
+ }catch(renderError){
+  if(composer){console.warn("Post-processing failed; retrying direct rendering.",renderError);composer=null;try{renderer.render(scene,camera)}catch(secondError){window.__aetherfallShowError(secondError.stack||secondError.message)}}
+  else window.__aetherfallShowError(renderError.stack||renderError.message);
+ }
+}
+loadGame();
+addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);if(composer)composer.setSize(innerWidth,innerHeight)});
+updateCamera();requestAnimationFrame(animate);
+</script>
+<!-- Wildlife model assets: Khronos glTF Sample Assets Fox (CC0); Three.js Horse example asset. -->\n</body>
+</html>
